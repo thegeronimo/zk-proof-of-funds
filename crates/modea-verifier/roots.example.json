@@ -1,0 +1,17 @@
+{
+  "head_block": 21000000,
+  "roots": [
+    {
+      "root": "0xabababababababababababababababababababababababababababababababab",
+      "policy_id": "0x3333333333333333333333333333333333333333333333333333333333333333",
+      "epoch": 7,
+      "policy_config_hash": "0x4444444444444444444444444444444444444444444444444444444444444444",
+      "provenance": "balances_proven",
+      "valid_until": 21007200,
+      "revoked": false,
+      "finalized": true,
+      "chain_id": 1,
+      "oracle": "0x1111111111111111111111111111111111111111"
+    }
+  ]
+}

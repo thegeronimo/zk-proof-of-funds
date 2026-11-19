@@ -1,0 +1,116 @@
+//! Where solvent-set roots come from.
+
+use crate::config::{hexbytes, Provenance};
+use serde::{Deserialize, Serialize};
+use std::sync::RwLock;
+
+/// One `SolventSetOracle.SetEntry`, plus where it was read from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RootRecord {
+    #[serde(with = "hexbytes")]
+    pub root: [u8; 32],
+    #[serde(with = "hexbytes")]
+    pub policy_id: [u8; 32],
+    pub epoch: u64,
+    #[serde(with = "hexbytes")]
+    pub policy_config_hash: [u8; 32],
+    pub provenance: Provenance,
+    /// Last source-chain BLOCK NUMBER at which the root is valid (the
+    /// contract's `validUntil`; it is not a timestamp).
+    pub valid_until: u64,
+    pub revoked: bool,
+    /// The entry was read at a block at or beyond the accepted finality depth.
+    pub finalized: bool,
+    /// Chain and oracle deployment the entry was read from.
+    pub chain_id: u64,
+    #[serde(with = "hexbytes")]
+    pub oracle: [u8; 20],
+}
+
+/// Read access to published roots.
+///
+/// NOT DONE — PRODUCTION IMPLEMENTATION REQUIRED: this crate ships only
+/// [`StaticRootSource`]. A production implementation must read
+/// `SolventSetOracle.getSetEntry(policyId, setIndex)` (and
+/// `latestSetIndex`) over RPC from the configured chain and oracle address,
+/// at a block at the accepted finality depth (e.g. the `finalized` tag), set
+/// `finalized` accordingly, and return that same block's number from
+/// [`RootSource::head_block`]. Every call must hit the chain (or a cache
+/// invalidated on new finalized blocks): the verifier re-reads the entry on
+/// each proof to observe revocation and expiry.
+pub trait RootSource: Send + Sync {
+    /// The entry for a policy epoch, if one is published.
+    fn entry(&self, policy_id: &[u8; 32], epoch: u64) -> anyhow::Result<Option<RootRecord>>;
+    /// The entry with the highest epoch for a policy.
+    fn latest(&self, policy_id: &[u8; 32]) -> anyhow::Result<Option<RootRecord>>;
+    /// Source-chain block number the entries are read at. Root expiry is
+    /// `head_block > valid_until`, exactly as `verifyMembership` does with
+    /// `block.number`.
+    fn head_block(&self) -> anyhow::Result<u64>;
+}
+
+/// Contents of a roots JSON file.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StaticRoots {
+    pub head_block: u64,
+    pub roots: Vec<RootRecord>,
+}
+
+/// In-memory roots, loadable from JSON. For tests and the demo binary only.
+#[derive(Debug, Default)]
+pub struct StaticRootSource {
+    inner: RwLock<StaticRoots>,
+}
+
+impl StaticRootSource {
+    pub fn new(roots: StaticRoots) -> Self {
+        Self { inner: RwLock::new(roots) }
+    }
+
+    pub fn from_json_file(path: &std::path::Path) -> anyhow::Result<Self> {
+        use anyhow::Context;
+        let text = std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+        Ok(Self::new(serde_json::from_str(&text).with_context(|| format!("parsing {}", path.display()))?))
+    }
+
+    pub fn set_head_block(&self, block: u64) {
+        self.inner.write().unwrap().head_block = block;
+    }
+
+    /// Insert, or replace the entry with the same policy and epoch.
+    pub fn upsert(&self, record: RootRecord) {
+        let mut g = self.inner.write().unwrap();
+        g.roots.retain(|r| !(r.policy_id == record.policy_id && r.epoch == record.epoch));
+        g.roots.push(record);
+    }
+
+    /// Mutate one entry in place; returns false if it does not exist.
+    pub fn update(&self, policy_id: &[u8; 32], epoch: u64, f: impl FnOnce(&mut RootRecord)) -> bool {
+        let mut g = self.inner.write().unwrap();
+        match g.roots.iter_mut().find(|r| &r.policy_id == policy_id && r.epoch == epoch) {
+            Some(r) => {
+                f(r);
+                true
+            }
+            None => false,
+        }
+    }
+}
+
+impl RootSource for StaticRootSource {
+    fn entry(&self, policy_id: &[u8; 32], epoch: u64) -> anyhow::Result<Option<RootRecord>> {
+        let g = self.inner.read().unwrap();
+        Ok(g.roots.iter().find(|r| &r.policy_id == policy_id && r.epoch == epoch).cloned())
+    }
+
+    fn latest(&self, policy_id: &[u8; 32]) -> anyhow::Result<Option<RootRecord>> {
+        let g = self.inner.read().unwrap();
+        Ok(g.roots.iter().filter(|r| &r.policy_id == policy_id).max_by_key(|r| r.epoch).cloned())
+    }
+
+    fn head_block(&self) -> anyhow::Result<u64> {
+        Ok(self.inner.read().unwrap().head_block)
+    }
+}

@@ -1,0 +1,96 @@
+{
+  "machine": {
+    "cpu": "Apple M2 Max",
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "cores": 12
+  },
+  "entries": 1300000,
+  "snapshot_bytes": 31200084,
+  "runs": 10,
+  "gates": 253859,
+  "proof_bytes": 16256,
+  "flow_ms": {
+    "cold": {
+      "snapshot": {
+        "median": 13.2,
+        "p90": 13.5,
+        "min": 12.5,
+        "max": 13.7
+      },
+      "path": {
+        "median": 698.3,
+        "p90": 703.3,
+        "min": 667.3,
+        "max": 704.4
+      },
+      "witness": {
+        "median": 106.0,
+        "p90": 107.8,
+        "min": 100.2,
+        "max": 110.1
+      },
+      "prove": {
+        "median": 1831.8,
+        "p90": 1863.9,
+        "min": 1649.4,
+        "max": 1905.7
+      },
+      "total_wall": {
+        "median": 2740.9,
+        "p90": 2784.5,
+        "min": 2538.9,
+        "max": 2832.1
+      },
+      "peak_rss_mb": {
+        "median": 580.7,
+        "p90": 589.4,
+        "min": 576.2,
+        "max": 591.8
+      }
+    },
+    "warm": {
+      "snapshot": {
+        "median": 4.0,
+        "p90": 4.2,
+        "min": 3.7,
+        "max": 4.3
+      },
+      "path": {
+        "median": 670.7,
+        "p90": 676.0,
+        "min": 665.5,
+        "max": 704.7
+      },
+      "witness": {
+        "median": 99.4,
+        "p90": 101.9,
+        "min": 97.5,
+        "max": 110.3
+      },
+      "prove": {
+        "median": 1670.6,
+        "p90": 1713.1,
+        "min": 1646.7,
+        "max": 1808.3
+      },
+      "total_wall": {
+        "median": 2525.1,
+        "p90": 2563.5,
+        "min": 2490.8,
+        "max": 2709.3
+      },
+      "peak_rss_mb": {
+        "median": 581.2,
+        "p90": 583.8,
+        "min": 576.3,
+        "max": 587.4
+      }
+    }
+  },
+  "verify_ms": {
+    "median": 35.2,
+    "p90": 36.7,
+    "min": 34.3,
+    "max": 37.5
+  }
+}

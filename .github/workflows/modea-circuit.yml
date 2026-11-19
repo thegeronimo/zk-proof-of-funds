@@ -1,0 +1,80 @@
+# Mode A membership circuit (circuits/membership) and its desktop flow.
+#
+# STATUS: written, not yet executed on GitHub. The same commands pass on an
+# Apple Silicon dev machine; this file has never run on a runner, so the tool
+# install steps in particular are unproven. Treat a first green run as the
+# moment this claim changes.
+#
+# Everything here uses the versions pinned in circuits/membership/toolchain.env.
+# The Rust wrapper refuses to run any other nargo or bb, so a drifted install
+# fails loudly instead of producing numbers from the wrong toolchain.
+
+name: modea-circuit
+
+on:
+  push:
+    paths:
+      - "circuits/**"
+      - "crates/common/**"
+      - "crates/modea-*/**"
+      - ".github/workflows/modea-circuit.yml"
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  circuit:
+    name: Vectors, negative controls, proofs, verifier
+    runs-on: ubuntu-latest
+    env:
+      ZKPOF_REQUIRE_CAST: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Install pinned nargo and Barretenberg
+        run: |
+          set -euo pipefail
+          source circuits/membership/toolchain.env
+          curl -L https://raw.githubusercontent.com/noir-lang/noirup/refs/heads/main/install | bash
+          "$HOME/.nargo/bin/noirup" -v "$nargo"
+          curl -L https://raw.githubusercontent.com/AztecProtocol/aztec-packages/refs/heads/next/barretenberg/bbup/install | bash
+          "$HOME/.bb/bbup" -v "$bb"
+          "$HOME/.nargo/bin/nargo" --version
+          "$HOME/.bb/bb" --version
+
+      - name: Reference statement, snapshot and request encoding
+        run: cargo test -p zk-pof-modea-core
+
+      - name: Build tools
+        run: cargo build --release -p zk-pof-modea-toolchain -p zk-pof-modea-prover -p zk-pof-modea-verifier
+
+      - name: Stored vectors are what the generator produces
+        run: |
+          ./target/release/zkpof-modea-vectors gen --out /tmp/vectors.json
+          cmp /tmp/vectors.json circuits/membership/vectors/vectors.json
+
+      - name: Circuit agrees with the reference on every vector
+        run: ./target/release/zkpof-modea-vectors run
+
+      - name: Negative controls (each weakened circuit must be caught)
+        run: python3 circuits/membership/scripts/negative_controls.py
+
+      - name: Barretenberg rejects tampered witnesses
+        run: python3 circuits/membership/scripts/bb_tamper.py
+
+      - name: Differential fuzz (short; the 10,000-case run is manual)
+        run: ./target/release/zkpof-modea-vectors fuzz --count 1000 --seed "$GITHUB_RUN_NUMBER"
+
+      # Includes the zero-knowledge assertion (non-ZK proofs are rejected),
+      # tampered public inputs failing at verification, and the check that
+      # the committed verification key is reproducible from the sources.
+      - name: Proof round trips, ZK asserted, vk reproducible
+        run: cargo test --release -p zk-pof-modea-toolchain
+
+      - name: Standalone prover (output and network traffic inspected)
+        run: cargo test --release -p zk-pof-modea-prover
+
+      - name: Verifier service (policy checks, replay, concurrency)
+        run: cargo test --release -p zk-pof-modea-verifier

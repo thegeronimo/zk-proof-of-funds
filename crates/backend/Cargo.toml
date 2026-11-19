@@ -5,6 +5,7 @@ edition.workspace = true
 
 [dependencies]
 zk-pof-common = { workspace = true }
+zk-pof-modea-core = { path = "../modea-core" }
 zk-pof-agent = { workspace = true }
 axum = { workspace = true }
 tokio = { workspace = true }

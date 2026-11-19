@@ -111,6 +111,56 @@ and it adds nothing to the two fixed stages. Proving time is effectively flat
 in the set size. A bigger set buys a bigger anonymity set at almost no proving
 cost; the price is bandwidth (step 5).
 
+## The Mode A membership proof (measured)
+
+Unlike the rest of this page, **this section is measured**. It covers the
+dedicated Noir circuit in [`circuits/membership`](../circuits/membership/README.md),
+which replaces step 7 for the off-chain (relying-party server) case. It
+proves a wallet signature, the address and the SHA-256 Merkle path; it has no
+nullifier.
+
+Machine: Apple M2 Max, 12 cores, macOS. nargo 1.0.0-beta.15, Barretenberg
+3.0.0-nightly.20251104, UltraHonk with zero-knowledge on. 10 runs per figure,
+median / 90th percentile. Raw data: `circuits/membership/bench/`.
+
+| Stage | 300,000 entries | 1,300,000 entries |
+|---|---|---|
+| Snapshot (compact binary, 84 B + 24 B per entry) | 7.2 MB | 31.2 MB |
+| Snapshot available, cold (localhost download) | 4 / 4 ms | 13 / 14 ms |
+| Root recomputed and path built, one pass | 155 / 156 ms | 698 / 703 ms |
+| Witness generated | 102 / 103 ms | 106 / 108 ms |
+| Proof generated | 1,668 / 1,689 ms | 1,832 / 1,864 ms |
+| Whole flow, cold | 2.01 / 2.03 s | 2.74 / 2.78 s |
+| Whole flow, warm (snapshot cached) | 1.99 / 2.02 s | 2.53 / 2.56 s |
+| Peak memory, largest process | 577 / 579 MB | 581 / 589 MB |
+| Verification by the relying party | 35 / 39 ms | 35 / 37 ms |
+
+| Fixed quantity | Value |
+|---|---|
+| Gates | 253,859 |
+| Proof | 16,256 bytes |
+| Public inputs | 160 bytes |
+
+Against the spec's desktop targets (proof within 10 s, flow within 15 s warm,
+under 2 GB, proof under 20 KB, verification under 100 ms): all met on this
+machine.
+
+What these figures do not cover:
+
+- **Real network time.** The cold download is from localhost.
+- **Wallet signing.** A human step; the benchmark signs with a development key.
+- **An x86 Linux machine.** Not measured. The spec asks for one.
+- **Phones.** Out of scope for this pass.
+- **The SP1 control arm** (accelerated crypto plus the Groth16 wrap). Not
+  measured: the wrap runs only on amd64.
+
+Reproduce with:
+
+```bash
+cargo build --release -p zk-pof-modea-prover -p zk-pof-modea-toolchain
+python3 circuits/membership/scripts/bench_flow.py --entries 1300000
+```
+
 ## The derivation proof (steps 1 and 2)
 
 Cost is linear in the candidate count. Each candidate needs a Merkle-Patricia
@@ -145,10 +195,10 @@ checkpoints.
   Keccak would cut cycle counts for every program. The fixed recursion and
   wrap stages remain.
 - **Delegated proving.** Fast, but the prover sees the user's secret key.
-- **A purpose-built membership circuit.** Phase 17 (gate G1 in
-  [EXECUTION_PLAN.md](../EXECUTION_PLAN.md)): a Noir/Barretenberg circuit with
-  a target of under ~30 s on a current phone. In such a circuit the SHA-256
-  path becomes a larger share of the cost, hence the Poseidon-tree question.
+- **A purpose-built membership circuit.** Built for Mode A and measured on a
+  desktop: see [The Mode A membership proof](#the-mode-a-membership-proof-measured).
+  The phone target in Phase 17 (under ~30 s) is still unmeasured, and the
+  Poseidon-tree comparison has not been run.
 - **Direct state proofs.** Phase 18 (gate G2): prove one EIP-1186 path per
   user and drop the global set, trading operator cost for user cost.
 

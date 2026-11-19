@@ -1,0 +1,3 @@
+# Witness inputs are private and never committed.
+Prover.toml
+vecrun_*.toml

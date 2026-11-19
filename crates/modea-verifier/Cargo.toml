@@ -1,0 +1,30 @@
+[package]
+name = "zk-pof-modea-verifier"
+version.workspace = true
+edition.workspace = true
+description = "Relying-party verifier service for Mode A membership proofs (off-chain)"
+
+[dependencies]
+zk-pof-common = { workspace = true }
+zk-pof-modea-core = { path = "../modea-core" }
+zk-pof-modea-toolchain = { path = "../modea-toolchain" }
+axum = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+rusqlite = { workspace = true }
+hex = { workspace = true }
+sha2 = { workspace = true }
+rand = { workspace = true }
+
+[[bin]]
+name = "zkpof-modea-verifier"
+path = "src/main.rs"
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+zk-pof-modea-prover = { path = "../modea-prover" }

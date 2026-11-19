@@ -1,0 +1,18 @@
+[package]
+name = "zk-pof-modea-toolchain"
+version.workspace = true
+edition.workspace = true
+description = "Pinned nargo/Barretenberg invocation for the Mode A circuit, plus the reference-vector tool"
+
+[dependencies]
+zk-pof-common = { workspace = true }
+zk-pof-modea-core = { path = "../modea-core" }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+
+[[bin]]
+name = "zkpof-modea-vectors"
+path = "src/bin/zkpof-modea-vectors.rs"

@@ -4,7 +4,7 @@ Short, honest answer to "what works, what doesn't, what's next". Detail lives
 in [EXECUTION_PLAN.md](EXECUTION_PLAN.md); this page exists so nobody has to
 read 1,500 lines to find out whether something is safe to rely on.
 
-**Last updated**: 2026-07-27, end of Phase 16.
+**Last updated**: 2026-11-19 (Mode A desktop flow added; everything else as of 2026-07-27, end of Phase 16).
 
 ---
 
@@ -52,6 +52,35 @@ is an economic deterrent, not a proof.
 | A real proof exists and verifies | ✅ Verified | `zkpof-e2e derivation-compressed` — real recursive STARK, checked by SP1's verifier |
 | **A proof verifies on-chain (EVM)** | ❌ **NOT verified** | Needs the Groth16 wrap; see below |
 | MPT verifier reviewed by a cryptographer | ❌ **NOT done** | Third-party task |
+
+### Mode A desktop flow (Noir circuit, off-chain verification)
+
+Added 2026-11-19 from the dedicated-membership-circuit spec. Separate from
+the SP1 path above. `crates/common` and the guest programs are untouched in
+the source tree (the Mode A code lives in `crates/modea-*`); the guests were
+not rebuilt and their verification keys were not re-derived in this pass.
+
+| Claim | Status | How it is established |
+|---|---|---|
+| Circuit matches the Rust reference | ✅ Verified | 330 stored vectors plus a 10,000-witness differential fuzz (seed 1): no disagreement. `zkpof-modea-vectors run` / `fuzz` |
+| Each constraint is load-bearing | ✅ Verified | `circuits/membership/scripts/negative_controls.py`: 11 weakened circuits, all caught |
+| Barretenberg itself rejects bad signatures and keys | ✅ Verified | `scripts/bb_tamper.py`: 15 tampered witnesses, none yields a valid proof |
+| Tampered public inputs fail verification; ZK is on | ✅ Verified | `cargo test -p zk-pof-modea-toolchain` |
+| Desktop targets (G1 of that spec) | ✅ Met on one machine | Apple M2 Max: ~2 s proof, ~0.6 GB, 16 KB proof, 35 ms verify. [docs/PERFORMANCE.md](docs/PERFORMANCE.md) |
+| Prover output and network traffic carry nothing private | ✅ Verified | `cargo test -p zk-pof-modea-prover` inspects the bundle, the log and every request sent |
+| Verifier enforces every server check, replay and concurrency | ✅ Verified | `cargo test -p zk-pof-modea-verifier`, with negative controls on replay, concurrency, wrong account, expiry |
+| Poseidon2 tree comparison (spec M3) | ⚠️ Gate count only | Same circuit with a Poseidon2 tree: 61,586 gates vs 253,859. Proving time not measured (no reference tree to build a witness from); operator-side cost of binding a second root not estimated; no decision made |
+| SP1 control arm (accelerated crypto + Groth16 wrap) | ❌ **NOT measured** | The wrap runs only on amd64 |
+| Measured on x86 Linux | ❌ **NOT done** | Needs a second machine |
+| CI workflow `modea-circuit.yml` | ❌ **Never executed** | Written; unproven until a runner runs it |
+| Verifier reads roots from the chain | ❌ **NOT done** | `RootSource` has only a static-file implementation |
+| Prover's on-chain root check against a live deployment | ❌ **NOT tested** | Decoder and flow tested against a mock RPC only |
+| Backend `/snapshot.bin` endpoint | ⚠️ Compiles, not exercised over HTTP | Encoding is tested in `zk-pof-modea-core` |
+| Prover is a self-contained binary | ❌ **NOT done** | Shells out to installed `nargo` and `bb` |
+| Circuit reviewed by someone who did not write it | ❌ **NOT done** | An AI sub-agent read found no break; that is not an independent human review |
+| Product contract (uniqueness, wallets, publisher, tier expiry) | ❌ **Open** | Built on the assumption that Mode A without uniqueness is the product |
+
+Mode A has **no uniqueness**: one wallet can qualify several accounts.
 
 ### Why the EVM leg is outstanding
 

@@ -1,0 +1,188 @@
+//! SQLite persistence: issued requests (challenges) and tier grants.
+
+use crate::error::VerifyError;
+use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
+use std::sync::Mutex;
+use zk_pof_modea_core::mode_a::ProofRequest;
+
+const SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS requests (
+    challenge         TEXT PRIMARY KEY,
+    account           TEXT NOT NULL,
+    statement_version INTEGER NOT NULL,
+    request_json      TEXT NOT NULL,
+    issued_at         INTEGER NOT NULL,
+    used_at           INTEGER
+);
+CREATE TABLE IF NOT EXISTS grants (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    account    TEXT NOT NULL,
+    action     TEXT NOT NULL,
+    policy_id  TEXT NOT NULL,
+    epoch      INTEGER NOT NULL,
+    challenge  TEXT NOT NULL UNIQUE REFERENCES requests(challenge),
+    granted_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS grants_account ON grants(account);
+";
+
+/// A request as stored at issuance.
+#[derive(Debug, Clone)]
+pub struct StoredRequest {
+    /// Account the challenge was issued to (hex of the 32-byte account field).
+    pub account: String,
+    pub statement_version: u32,
+    pub request: ProofRequest,
+    pub used: bool,
+}
+
+/// A recorded tier grant.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Grant {
+    pub id: i64,
+    pub action: String,
+    pub policy_id: [u8; 32],
+    pub epoch: u64,
+    pub granted_at: u64,
+    pub expires_at: u64,
+}
+
+pub struct Store {
+    conn: Mutex<Connection>,
+}
+
+fn h(b: &[u8]) -> String {
+    hex::encode(b)
+}
+
+impl Store {
+    pub fn open(path: &std::path::Path) -> Result<Self, VerifyError> {
+        Self::init(Connection::open(path).map_err(VerifyError::internal)?)
+    }
+
+    pub fn open_in_memory() -> Result<Self, VerifyError> {
+        Self::init(Connection::open_in_memory().map_err(VerifyError::internal)?)
+    }
+
+    fn init(conn: Connection) -> Result<Self, VerifyError> {
+        conn.busy_timeout(std::time::Duration::from_secs(10)).map_err(VerifyError::internal)?;
+        conn.execute_batch(SCHEMA).map_err(VerifyError::internal)?;
+        Ok(Self { conn: Mutex::new(conn) })
+    }
+
+    pub fn insert_request(&self, req: &ProofRequest, statement_version: u32, now: u64) -> Result<(), VerifyError> {
+        let json = serde_json::to_string(req).map_err(VerifyError::internal)?;
+        self.conn
+            .lock()
+            .unwrap()
+            .execute(
+                "INSERT INTO requests (challenge, account, statement_version, request_json, issued_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![h(&req.challenge), h(&req.account), statement_version, json, now as i64],
+            )
+            .map_err(VerifyError::internal)?;
+        Ok(())
+    }
+
+    pub fn request(&self, challenge: &[u8; 32]) -> Result<Option<StoredRequest>, VerifyError> {
+        let row: Option<(String, u32, String, Option<i64>)> = self
+            .conn
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT account, statement_version, request_json, used_at FROM requests WHERE challenge = ?1",
+                params![h(challenge)],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .optional()
+            .map_err(VerifyError::internal)?;
+        row.map(|(account, statement_version, json, used_at)| {
+            let request: ProofRequest = serde_json::from_str(&json).map_err(VerifyError::internal)?;
+            Ok(StoredRequest { account, statement_version, request, used: used_at.is_some() })
+        })
+        .transpose()
+    }
+
+    /// Consume the challenge and record the grant in ONE transaction.
+    ///
+    /// The challenge is consumed by a conditional update (`used_at IS NULL`,
+    /// same account); only if exactly one row changed is the grant inserted.
+    /// Of any number of concurrent callers exactly one commits; the rest get
+    /// [`VerifyError::ChallengeUsed`] and nothing is written for them.
+    pub fn consume_and_grant(
+        &self,
+        challenge: &[u8; 32],
+        account: &[u8; 32],
+        action: &str,
+        policy_id: &[u8; 32],
+        epoch: u64,
+        now: u64,
+        grant_ttl_secs: u64,
+    ) -> Result<Grant, VerifyError> {
+        let mut conn = self.conn.lock().unwrap();
+        let tx = conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(VerifyError::internal)?;
+        let changed = tx
+            .execute(
+                "UPDATE requests SET used_at = ?1 WHERE challenge = ?2 AND account = ?3 AND used_at IS NULL",
+                params![now as i64, h(challenge), h(account)],
+            )
+            .map_err(VerifyError::internal)?;
+        if changed != 1 {
+            // Dropping `tx` rolls back.
+            return Err(VerifyError::ChallengeUsed);
+        }
+        let expires_at = now.saturating_add(grant_ttl_secs);
+        tx.execute(
+            "INSERT INTO grants (account, action, policy_id, epoch, challenge, granted_at, expires_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![h(account), action, h(policy_id), epoch as i64, h(challenge), now as i64, expires_at as i64],
+        )
+        .map_err(VerifyError::internal)?;
+        let id = tx.last_insert_rowid();
+        tx.commit().map_err(VerifyError::internal)?;
+        Ok(Grant { id, action: action.to_string(), policy_id: *policy_id, epoch, granted_at: now, expires_at })
+    }
+
+    /// All grants of an account, oldest first. Expired grants are kept.
+    pub fn grants(&self, account: &[u8; 32]) -> Result<Vec<Grant>, VerifyError> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, action, policy_id, epoch, granted_at, expires_at FROM grants
+                 WHERE account = ?1 ORDER BY id",
+            )
+            .map_err(VerifyError::internal)?;
+        let rows = stmt
+            .query_map(params![h(account)], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, i64>(3)?,
+                    r.get::<_, i64>(4)?,
+                    r.get::<_, i64>(5)?,
+                ))
+            })
+            .map_err(VerifyError::internal)?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (id, action, policy, epoch, granted_at, expires_at) = row.map_err(VerifyError::internal)?;
+            let policy_id: [u8; 32] = hex::decode(policy)
+                .ok()
+                .and_then(|b| b.try_into().ok())
+                .ok_or_else(|| VerifyError::Internal("corrupt grant row".into()))?;
+            out.push(Grant {
+                id,
+                action,
+                policy_id,
+                epoch: epoch as u64,
+                granted_at: granted_at as u64,
+                expires_at: expires_at as u64,
+            });
+        }
+        Ok(out)
+    }
+}

@@ -3,6 +3,10 @@ members = [
     "crates/common",
     "crates/agent",
     "crates/backend",
+    "crates/modea-core",
+    "crates/modea-toolchain",
+    "crates/modea-prover",
+    "crates/modea-verifier",
     # "crates/wasm",  # Enable when WASM bindings are ready
 ]
 # Exclude the SP1 programs — they compile to RISC-V with their own toolchain

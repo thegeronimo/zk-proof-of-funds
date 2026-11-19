@@ -1,0 +1,15 @@
+[package]
+name = "zk-pof-modea-core"
+version.workspace = true
+edition.workspace = true
+description = "Mode A reference statement, ProofRequest (EIP-712) and the binary set snapshot. Kept out of zk-pof-common so the SP1 guests, which compile that crate, are untouched."
+
+[dependencies]
+zk-pof-common = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+tiny-keccak = { workspace = true }
+k256 = { workspace = true }

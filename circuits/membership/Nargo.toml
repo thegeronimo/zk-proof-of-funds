@@ -1,0 +1,7 @@
+[package]
+name = "zkpof_membership"
+type = "bin"
+authors = ["zk-proof-of-funds"]
+description = "Mode A solvent-set membership: wallet signature, address, SHA-256 Merkle path"
+
+[dependencies]

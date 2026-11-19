@@ -19,6 +19,7 @@
 //! Privacy V2 (PRIVACY_V2.md):
 //!   POST /v2/enroll                               — enroll with a deterministic nullifier + DLEQ proof
 //!   GET  /v2/solvent_set/:policy_id               — latest solvent-set root metadata
+//!   GET  /v2/solvent_set/:policy_id/snapshot.bin  — whole set, compact binary (Mode A prover)
 //!   GET  /v2/solvent_set/:policy_id/leaves        — the public address list (paginated);
 //!                                                   clients compute membership paths locally
 //!   POST /v2/admin/build_solvent_set/:policy_id   — build a solvent set for the next epoch
@@ -1278,6 +1279,59 @@ async fn get_solvent_set_leaves_handler(
     )
 }
 
+/// GET /v2/solvent_set/:policy_id/snapshot.bin — the whole set as one compact
+/// binary file (`zk_pof_modea_core::snapshot`, 84-byte header + 24 bytes/entry).
+///
+/// This is what the standalone Mode A prover downloads: one request for the
+/// entire set, identified only by policy and epoch, so the query says nothing
+/// about which member is asking. The JSON `/leaves` endpoint stays for
+/// existing clients.
+async fn get_solvent_set_snapshot_handler(
+    State(state): State<Arc<AppState>>,
+    Path(policy_id): Path<String>,
+    Query(query): Query<SolventSetLeavesQuery>,
+) -> axum::response::Response {
+    let json_error = |status: StatusCode, msg: String| {
+        (status, Json(serde_json::json!({"error": msg}))).into_response()
+    };
+    let policy = match parse_policy_id(&policy_id) {
+        Ok(p) => p,
+        Err(e) => return json_error(StatusCode::BAD_REQUEST, format!("Invalid policy_id: {}", e)),
+    };
+
+    let db = state.db.lock().unwrap();
+    let service = SolventSetService::new(&db);
+    let row = match service.get(&hex::encode(policy), query.epoch) {
+        Ok(Some(row)) => row,
+        Ok(None) => return json_error(StatusCode::NOT_FOUND, "No solvent set found".into()),
+        Err(e) => return json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {}", e)),
+    };
+    let entries = match SolventSetService::decode_entries(&row) {
+        Ok(e) => e,
+        Err(e) => return json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("{}", e)),
+    };
+    let set = zk_pof_common::solvent_set::SolventSet::from_entries(entries);
+    // The stored root is what was (or will be) published; refuse to serve a
+    // file whose entries do not hash to it rather than hand out a bad set.
+    if hex::encode(set.root()) != row.root.trim_start_matches("0x") {
+        return json_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Stored entries do not hash to the stored root".into(),
+        );
+    }
+    let bytes = zk_pof_modea_core::snapshot::encode(&policy, row.epoch, &set);
+    (
+        StatusCode::OK,
+        [
+            (axum::http::header::CONTENT_TYPE, "application/octet-stream"),
+            // A given (policy, epoch) snapshot never changes.
+            (axum::http::header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+        ],
+        bytes,
+    )
+        .into_response()
+}
+
 /// POST /v2/admin/build_solvent_set/:policy_id — build the next-epoch solvent set.
 ///
 /// Candidates = explicit list ∪ (optional) Transfer-log discovery; each
@@ -1678,6 +1732,7 @@ fn build_router(state: Arc<AppState>) -> Router {
         .route("/v2/enroll", post(enroll_v2_handler))
         .route("/v2/solvent_set/:policy_id", get(get_solvent_set_handler))
         .route("/v2/solvent_set/:policy_id/leaves", get(get_solvent_set_leaves_handler))
+        .route("/v2/solvent_set/:policy_id/snapshot.bin", get(get_solvent_set_snapshot_handler))
         .route("/v2/admin/build_solvent_set/:policy_id", post(admin_build_solvent_set_handler))
         // Admin endpoints
         .route("/admin/members/:policy_id", get(admin_list_members))

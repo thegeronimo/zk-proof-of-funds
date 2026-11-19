@@ -1,0 +1,25 @@
+[package]
+name = "zk-pof-modea-prover"
+version.workspace = true
+edition.workspace = true
+description = "Standalone desktop prover for Mode A membership proofs. Not the relying party's software."
+
+[dependencies]
+zk-pof-common = { workspace = true }
+zk-pof-modea-core = { path = "../modea-core" }
+zk-pof-modea-toolchain = { path = "../modea-toolchain" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+hex = { workspace = true }
+sha2 = { workspace = true }
+tiny-keccak = { workspace = true }
+# Blocking HTTP for the one download the prover makes: the whole-set snapshot.
+ureq = { version = "2", default-features = false, features = ["tls", "json"] }
+
+[[bin]]
+name = "zkpof-prove"
+path = "src/main.rs"
+
+[dev-dependencies]
+hex = { workspace = true }

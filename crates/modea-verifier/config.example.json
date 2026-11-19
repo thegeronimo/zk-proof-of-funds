@@ -1,0 +1,27 @@
+{
+  "relying_party": "bank.example",
+  "chain_id": 1,
+  "oracle": "0x1111111111111111111111111111111111111111",
+  "sqlite_path": "modea-verifier.sqlite",
+  "bind": "127.0.0.1:8787",
+  "roots_file": "crates/modea-verifier/roots.example.json",
+  "request_ttl_secs": 600,
+  "tiers": [
+    {
+      "action": "card-tier:gold",
+      "policy_id": "0x3333333333333333333333333333333333333333333333333333333333333333",
+      "policy_config_hash": "0x4444444444444444444444444444444444444444444444444444444444444444",
+      "min_streak": 3,
+      "min_provenance": "balances_proven",
+      "grant_ttl_secs": 2592000
+    },
+    {
+      "action": "card-tier:silver",
+      "policy_id": "0x3333333333333333333333333333333333333333333333333333333333333333",
+      "policy_config_hash": "0x4444444444444444444444444444444444444444444444444444444444444444",
+      "min_streak": 1,
+      "min_provenance": "operator_asserted",
+      "grant_ttl_secs": 604800
+    }
+  ]
+}

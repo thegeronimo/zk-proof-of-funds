@@ -51,7 +51,14 @@ jobs:
       - name: Rust suite
         # The SP1 emulator tests are #[ignore]d — they need built guest ELFs
         # and take tens of minutes, so they belong in the proof job.
-        run: cargo test --workspace
+        # The Mode A crates need the pinned nargo + Barretenberg and fail (by
+        # design, not skip) without them; modea-circuit.yml installs the tools
+        # and runs them.
+        run: >
+          cargo test --workspace
+          --exclude zk-pof-modea-toolchain
+          --exclude zk-pof-modea-prover
+          --exclude zk-pof-modea-verifier
 
       - name: SDK
         working-directory: sdk

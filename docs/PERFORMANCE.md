@@ -161,6 +161,49 @@ cargo build --release -p zk-pof-modea-prover -p zk-pof-modea-toolchain
 python3 circuits/membership/scripts/bench_flow.py --entries 1300000
 ```
 
+## The Mode A proof in a browser (measured, one browser)
+
+The same circuit, proved in a web page by [`web-prover`](../web-prover/README.md)
+with `noir_js` and `bb.js` (WebAssembly). Also measured, with narrower
+coverage than the native figures above.
+
+Machine: Apple M2 Max, 12 cores. Browser: Chromium 156 (the Claude desktop
+app's built-in browser, whose pane was hidden during the runs, which can
+slow a page). Vite dev server on localhost. Median of 10 runs with threads,
+3 without; the first run of each set is excluded. Raw data:
+`web-prover/bench/apple-m2-max-browser.json`.
+
+| Stage | 300,000 entries | 1,300,000 entries |
+|---|---|---|
+| List hashed and root recomputed | 0.29 s | 1.22 s |
+| Proof, 12 threads (page cross-origin isolated) | 3.6 s | 3.5 s |
+| Proof, 1 thread (no isolation headers) | 17.3 s | 17.0 s |
+| Whole flow, 12 threads | 4.0 s | 4.8 s |
+| Whole flow, 1 thread | 17.6 s | 18.4 s |
+| Self-check of the proof | 22 ms | 22 ms |
+
+The first proof a browser ever makes also pays for starting the WebAssembly
+backend and downloading a 16 MB reference string. Before a warm-up was
+added that made the first proof stage 22.6 s. The page now starts the
+backend while the customer is reading the request, so that cost overlaps
+with reading; how much of it remains visible has not been measured.
+
+Compared with native on the same machine, the browser is about twice as slow
+with threads (3.5 s against 1.8 s) and about ten times as slow without.
+
+Against the proposed desktop targets (proof within 10 s with threads, 30 s
+without): both met in this one browser.
+
+What these figures do not cover:
+
+- **Peak memory.** Not measured. The browser's memory API reports the
+  page, not the worker that does the proving.
+- **Safari, Firefox, and any phone.** Not measured.
+- **A wallet's in-app browser**, the likely worst case. Not measured.
+- **A real network.** The list came from localhost; 31 MB over a home
+  connection is extra.
+- **A foreground tab.** The pane was hidden; a visible tab may be faster.
+
 ## The derivation proof (steps 1 and 2)
 
 Cost is linear in the candidate count. Each candidate needs a Merkle-Patricia

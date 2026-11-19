@@ -1,0 +1,15 @@
+{
+  "machine": "Apple M2 Max, 12 cores, macOS",
+  "browser": "Chromium 156 (Claude desktop built-in browser pane, which was hidden during the runs)",
+  "date": "2026-11-19",
+  "versions": { "noir_js": "1.0.0-beta.15", "bb.js": "3.0.0-nightly.20251104" },
+  "server": "vite dev server on localhost; list served from localhost and cached after the first run",
+  "columns": ["threads", "fetch_ms", "tree_ms", "witness_ms", "prove_ms", "check_ms", "wall_ms"],
+  "note": "The first row of each set includes one-off start-up and is excluded from the medians quoted in docs. Wallet signing is not included (a development key signs).",
+  "isolated_1300k": [[12,0,1228,22,3598,24,5819],[12,0,1220,17,3486,22,4766],[12,0,1222,12,3522,22,4844],[12,0,1219,11,3517,21,4793],[12,0,1209,12,3552,21,4823],[12,0,1223,12,3523,22,4802],[12,0,1224,11,3526,21,4807],[12,0,1205,12,3592,21,4853],[12,0,1224,12,3537,21,4818],[12,0,1221,11,3528,21,4806],[12,0,1202,12,3640,21,4899]],
+  "isolated_300k": [[12,19,296,44,3966,29,5470],[12,0,289,15,3550,23,3887],[12,0,298,14,3712,22,4054],[12,0,284,12,3672,22,4004],[12,0,290,12,3660,22,3993],[12,0,284,13,3525,22,3850],[12,0,284,12,3625,22,3955],[12,0,294,12,3744,21,4080],[12,0,285,12,3771,22,4097],[12,0,285,18,3572,22,3905],[12,0,291,13,3595,21,3927]],
+  "not_isolated_1300k": [[1,51,1194,51,17046,27,19493],[1,0,1212,14,17037,22,18333],[1,0,1208,12,17039,21,18352],[1,0,1196,12,17156,22,18417]],
+  "not_isolated_300k": [[1,10,282,46,17344,28,18735],[1,0,280,15,17251,22,17585],[1,0,277,12,17284,22,17622],[1,0,290,13,17180,21,17522]],
+  "first_ever_proof_before_warm_up_was_added": { "prove_stage_ms": 22570, "includes": "WASM start-up and the one-off 16 MB reference-string download" },
+  "not_measured": ["peak memory of the tab or worker", "Safari", "Firefox", "any phone", "a real network connection", "a visible (foreground) tab"]
+}

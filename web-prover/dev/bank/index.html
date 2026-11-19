@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo Bank — development harness</title>
+  <link rel="stylesheet" href="bank.css">
+</head>
+<body>
+  <header>
+    <h1>Demo Bank</h1>
+    <p class="banner">Development harness: a stand-in relying party. Not a real bank; nothing here is authenticated.</p>
+  </header>
+  <main>
+    <section>
+      <h2>Account</h2>
+      <p>Signed in as <strong id="account">…</strong></p>
+    </section>
+
+    <section>
+      <h2>Card tier</h2>
+      <p>Show that you hold enough funds, without telling us which wallet is yours.</p>
+      <button id="prove" type="button">Prove you qualify for the Gold tier</button>
+      <p id="dev-note" class="dev" hidden>Development only: this page was opened with <code>?dev=1</code>, so the prover link will carry the fixture's development key (<code>?devkey=</code>).</p>
+    </section>
+
+    <section id="result-section" hidden>
+      <h2>Result</h2>
+      <div id="result" role="status"></div>
+    </section>
+
+    <section>
+      <h2>Your grants</h2>
+      <p id="grants-empty" hidden>No grants yet.</p>
+      <table id="grants" hidden>
+        <thead><tr><th>Action</th><th>Epoch</th><th>Granted</th><th>Expires</th><th>Status</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
+  <script src="bank.js"></script>
+</body>
+</html>

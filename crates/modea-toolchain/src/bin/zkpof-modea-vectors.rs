@@ -704,6 +704,25 @@ fn main() -> Result<()> {
             std::fs::write(out.join("snapshot.bin"), &snap)?;
             std::fs::write(out.join("request.json"), serde_json::to_string_pretty(&request)? + "\n")?;
             std::fs::write(out.join("dev-key.hex"), hex::encode(key) + "\n")?;
+            // What any other implementation (the browser prover) must
+            // reproduce for this fixture.
+            let address = address_from_pubkey(&x, &y);
+            let (leaf_index, streak, siblings) = set.path_for(&address).unwrap();
+            let eligible = set.entries().iter().filter(|e| e.streak >= min_streak).count();
+            let expected = serde_json::json!({
+                "digest": h(&request.digest()),
+                "publicInputs": h(&request.public_inputs().encode()),
+                "address": h(&address),
+                "leafIndex": leaf_index,
+                "streak": streak,
+                "depth": siblings.len(),
+                "siblings": siblings.iter().map(|s| h(s)).collect::<Vec<_>>(),
+                "root": h(&set.root()),
+                "entries": entries,
+                "eligible": eligible,
+                "typedData": request.typed_data_json(),
+            });
+            std::fs::write(out.join("expected.json"), serde_json::to_string_pretty(&expected)? + "\n")?;
             println!(
                 "fixture: {entries} entries, snapshot {} bytes, depth {}, in {}",
                 snap.len(),

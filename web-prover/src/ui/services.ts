@@ -1,0 +1,68 @@
+// The only module that touches the proving core. Real or mock implementations
+// are chosen here, once. To integrate the real core, nothing else should need
+// to change: the real branch already calls src/core/index.
+//
+// Mock mode (`?mock=<scenario>`) is available in dev builds, or in a build made
+// with VITE_ENABLE_MOCK=1. A production build without that flag ignores
+// `?mock=`, so a crafted link cannot make the real page show fake results.
+
+import * as core from "../core/index";
+import type { ProverLink } from "../core/index";
+import type { ProofRequest, ProverCore, PublishedRoot, WalletConnector } from "../core/types";
+import { parseAllowedOracles, type AllowedOracle } from "./config";
+import * as mock from "./mock";
+import { createDevConnector, createInjectedConnector, devKeyFromSearch } from "./wallet";
+
+export type AppLink = ProverLink & { /** Optional human threshold, e.g. "10 ETH". Mock data only today. */ label?: string };
+
+export interface Services {
+  /** Scenario name when running on mock data, else null. */
+  mock: string | null;
+  /** From VITE_RPC_URL, never from the link. Empty when unset. */
+  rpcUrl: string;
+  /**
+   * From VITE_ALLOWED_ORACLES (`<chainId>:<0x address>,...`), never from the link. The published
+   * root is only read from, and trusted for, an oracle on this list. Empty fails closed.
+   */
+  allowedOracles: AllowedOracle[];
+  parseLink(hash: string): AppLink;
+  typedDataFor(request: ProofRequest): unknown;
+  readPublishedRoot(rpcUrl: string, request: ProofRequest): Promise<PublishedRoot>;
+  createCore(): ProverCore;
+  /** Browser-wallet connector. */
+  injected: WalletConnector;
+  /** Development-key connector; null unless a dev build was opened with `devkey=<64 hex>`. */
+  dev: WalletConnector | null;
+}
+
+export function getServices(search: string = globalThis.location?.search ?? ""): Services {
+  const scenario = mock.parseScenario(search);
+  const mockAllowed = import.meta.env.DEV || import.meta.env.VITE_ENABLE_MOCK === "1";
+  const key = import.meta.env.DEV ? devKeyFromSearch(search) : null;
+  const dev = key ? createDevConnector(key) : null;
+
+  if (scenario && mockAllowed) {
+    return {
+      mock: scenario,
+      rpcUrl: "mock://rpc",
+      allowedOracles: [mock.MOCK_ALLOWED_ORACLE],
+      parseLink: () => mock.mockLink(scenario),
+      typedDataFor: mock.mockTypedData,
+      readPublishedRoot: (_rpc, request) => mock.mockReadPublishedRoot(scenario, request),
+      createCore: () => mock.createMockCore(scenario),
+      injected: mock.createMockWallet(),
+      dev,
+    };
+  }
+  return {
+    mock: null,
+    rpcUrl: (import.meta.env.VITE_RPC_URL as string | undefined) ?? "",
+    allowedOracles: parseAllowedOracles(import.meta.env.VITE_ALLOWED_ORACLES as string | undefined),
+    parseLink: (hash) => core.parseProverLink(hash),
+    typedDataFor: core.typedDataFor,
+    readPublishedRoot: core.readPublishedRoot,
+    createCore: core.createProverCore,
+    injected: createInjectedConnector(),
+    dev,
+  };
+}

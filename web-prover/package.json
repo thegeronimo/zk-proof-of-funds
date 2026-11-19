@@ -1,0 +1,31 @@
+{
+  "name": "zkpof-web-prover",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Browser prover for Mode A membership proofs. Served from its own origin, never the relying party's.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "circuit": "cp ../circuits/membership/target/zkpof_membership.json src/circuit/zkpof_membership.json && cp ../circuits/membership/vk/vk src/circuit/vk.bin",
+    "fixtures": "../target/release/zkpof-modea-vectors fixture --entries 300 --out-dir public/fixtures/small && ../target/release/zkpof-modea-vectors fixture --entries 300000 --out-dir public/fixtures/300k && ../target/release/zkpof-modea-vectors fixture --entries 1300000 --out-dir public/fixtures/1300k"
+  },
+  "dependencies": {
+    "@aztec/bb.js": "3.0.0-nightly.20251104",
+    "@noir-lang/noir_js": "1.0.0-beta.15",
+    "react": "^18.3.0",
+    "react-dom": "^18.3.0",
+    "viem": "^2.21.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "typescript": "^5.5.0",
+    "vite": "^5.4.0",
+    "vitest": "^2.1.0"
+  }
+}

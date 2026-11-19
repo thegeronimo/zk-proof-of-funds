@@ -82,6 +82,25 @@ not rebuilt and their verification keys were not re-derived in this pass.
 
 Mode A has **no uniqueness**: one wallet can qualify several accounts.
 
+### Browser prover spike (`web-prover/`)
+
+Added 2026-11-19. A prototype, not a product. Plan and findings:
+[docs/BROWSER_PROVER_SPIKE.md](docs/BROWSER_PROVER_SPIKE.md).
+
+| Claim | Status | How it is established |
+|---|---|---|
+| A proof made by the browser libraries is accepted by native Barretenberg | ✅ Verified | `web-prover/src/core/e2e.test.ts` runs `bb verify` on it |
+| Browser code matches the Rust reference (digest, public inputs, list root and path) | ✅ Verified | Tests against values the Rust reference writes into each fixture |
+| Full round trip in a browser: bank → prover page → proof → bank grants | ✅ Done once, by hand | Chromium, development key as the wallet, demo bank in `web-prover/dev/` in front of the real verifier |
+| Desktop browser speed | ✅ Measured in one browser | About 3.5 s to prove with threads, 17 s without. [docs/PERFORMANCE.md](docs/PERFORMANCE.md) |
+| A real wallet extension, WalletConnect, hardware wallets | ❌ **NOT tested** | Only a development key has signed |
+| Safari, Firefox, any phone, any in-app browser | ❌ **NOT tested** | |
+| Peak memory in the browser | ❌ **NOT measured** | |
+| The 44,000-character return link in browsers other than Chromium | ❌ **NOT tested** | |
+| Automated in-browser test of the flow | ❌ **None** | The flow is covered by state-machine unit tests and one manual run |
+| Protection against a relayed request | ❌ **Not possible in Mode A** | A genuine customer can get someone else to prove a request for the first customer's account. See the spike document |
+| Who hosts the page, whose RPC endpoint, which oracles are trusted | ❌ **Open** | The page fails closed without a configured RPC endpoint and oracle allowlist |
+
 ### Why the EVM leg is outstanding
 
 SP1 wraps proofs to Groth16 by shelling out to Succinct's `sp1-gnark` Docker

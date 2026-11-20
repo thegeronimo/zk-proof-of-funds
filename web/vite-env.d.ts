@@ -4,6 +4,13 @@ interface ImportMetaEnv {
   readonly VITE_AGENT_URL: string;
   readonly VITE_CHAIN_ID: string;
   readonly VITE_WALLETCONNECT_PROJECT_ID: string;
+  readonly VITE_ORACLE_ADDRESS?: string;
+  readonly VITE_POLICY_REGISTRY_ADDRESS?: string;
+  readonly VITE_ORACLE_CHAIN_ID?: string;
+  readonly VITE_POLICY_REGISTRY_DEPLOY_BLOCK?: string;
+  readonly VITE_ENABLE_OPERATOR_CONSOLE?: string;
+  readonly VITE_ENABLE_POLICY_CONSOLE?: string;
+  readonly VITE_DEV_WALLET?: string;
 }
 
 interface ImportMeta {

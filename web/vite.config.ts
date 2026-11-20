@@ -5,6 +5,9 @@ import path from "path";
 export default defineConfig({
   plugins: [react()],
   resolve: {
+    // sdk/src is imported as source and has no copy of these packages of its
+    // own; resolve them from web/ instead of from beside the importing file.
+    dedupe: ["@noble/curves", "@noble/hashes"],
     alias: {
       "@zk-proof-of-funds/sdk/plume": path.resolve(__dirname, "../sdk/src/plume.ts"),
       "@zk-proof-of-funds/sdk": path.resolve(__dirname, "../sdk/src/index.ts"),

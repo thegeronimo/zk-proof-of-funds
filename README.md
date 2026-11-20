@@ -129,5 +129,6 @@ Running the agent, contracts and front end locally is covered step by step in
 | [PRIVACY_V2.md](PRIVACY_V2.md) | You need the normative V2 spec: nullifiers, the solvent-set model, byte layouts |
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | You want sizes, proving cost, and how each step scales |
 | [USER_GUIDE.md](USER_GUIDE.md) | You are running, operating, or integrating the system |
+| [docs/POLICY_CONSOLE.md](docs/POLICY_CONSOLE.md) | You create or manage policies as the registry owner |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | You need the V1 monitored model |
 | [EXECUTION_PLAN.md](EXECUTION_PLAN.md) | You want phase-by-phase history and the roadmap |

@@ -17,6 +17,8 @@
 //!   zkpof-e2e derivation-compressed  # real proof, no gnark/Docker needed
 //!   zkpof-e2e derivation             # + Groth16 wrap (EVM-verifiable)
 //!   zkpof-e2e membership             # secp256k1 + hash-to-curve; expensive
+//!   zkpof-e2e derivation-execute <fixture.json> <threshold_wei> [count] [offset]
+//!                                    # emulate only: cycle count for real proofs
 //!
 //! ## Two tiers, and why the cheap one is worth running
 //!
@@ -64,7 +66,7 @@ fn write_bundle(name: &str, value: serde_json::Value) -> Result<()> {
 /// public values — no mock, no emulator. What it deliberately does not
 /// establish is EVM verifiability, which is the Groth16 wrap's job.
 fn prove_derivation_compressed() -> Result<()> {
-    use sp1_sdk::blocking::{Elf, Prover, ProveRequest, ProverClient};
+    use sp1_sdk::blocking::{Elf, Prover, ProveRequest};
     use sp1_sdk::{HashableKey, ProvingKey};
 
     let address = [0x42u8; 20];
@@ -81,7 +83,7 @@ fn prove_derivation_compressed() -> Result<()> {
         &witness, &state_root, &POLICY_ID, 1, 19_000_000, 0, CHAIN_ID, ONE_ETH, None,
     );
 
-    let client = ProverClient::builder().cpu().build();
+    let client = zk_pof_agent::prover_settings::cpu_prover();
     let elf = Elf::Static(Box::leak(elf_bytes.into_boxed_slice()));
 
     println!("SP1 setup (key generation)...");
@@ -124,6 +126,127 @@ fn prove_derivation_compressed() -> Result<()> {
                      gnark image is amd64-only.",
         }),
     )
+}
+
+/// Emulate the derivation guest over a fixture of real `eth_getProof` output
+/// and print the cycle count. No proof is generated.
+///
+/// The fixture is JSON: `state_root`, `block_number`, `token`,
+/// `balance_slot`, `token_account_proof` (hex nodes) and `candidates`
+/// (`address`, `proof_nodes`). `count` limits the run to N candidates,
+/// starting at `offset`, so cost per candidate can be read off two runs.
+fn execute_derivation_fixture() -> Result<()> {
+    use sp1_sdk::blocking::{Elf, Prover};
+    use zk_pof_common::solvent_derivation::{execute_derivation_statement, TokenConfig};
+
+    fn unhex(s: &str) -> Result<Vec<u8>> {
+        Ok(hex::decode(s.trim_start_matches("0x"))?)
+    }
+    fn fixed<const N: usize>(s: &str) -> Result<[u8; N]> {
+        unhex(s)?.try_into().map_err(|_| anyhow::anyhow!("expected {N} bytes: {s}"))
+    }
+    fn nodes(v: &serde_json::Value) -> Result<Vec<Vec<u8>>> {
+        v.as_array()
+            .context("expected an array of proof nodes")?
+            .iter()
+            .map(|n| unhex(n.as_str().context("node must be a hex string")?))
+            .collect()
+    }
+
+    let args: Vec<String> = std::env::args().collect();
+    let path = args.get(2).context("usage: derivation-execute <fixture.json> <threshold_wei> [count] [offset]")?;
+    let threshold_wei: u128 = args.get(3).context("missing threshold_wei")?.parse()?;
+    let fixture: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path)?)?;
+
+    let all = fixture["candidates"].as_array().context("candidates")?;
+    // `offset` selects a later slice, so a long list can be proven in batches.
+    let offset = match args.get(5) {
+        Some(n) => n.parse::<usize>()?.min(all.len()),
+        None => 0,
+    };
+    let count = match args.get(4) {
+        Some(n) => n.parse::<usize>()?.min(all.len() - offset),
+        None => all.len() - offset,
+    };
+    let mut candidates = Vec::with_capacity(count);
+    for c in &all[offset..offset + count] {
+        candidates.push(CandidateProof {
+            address: fixed::<20>(c["address"].as_str().context("address")?)?,
+            proof_nodes: nodes(&c["proof_nodes"])?,
+        });
+    }
+    let witness_bytes: usize = candidates
+        .iter()
+        .map(|c| c.proof_nodes.iter().map(Vec::len).sum::<usize>())
+        .sum();
+    let witness = DerivationWitness {
+        candidates,
+        prev_entries: vec![],
+        token_account_proof: nodes(&fixture["token_account_proof"])?,
+    };
+    let state_root = fixed::<32>(fixture["state_root"].as_str().context("state_root")?)?;
+    let block_number = fixture["block_number"].as_u64().context("block_number")?;
+    let token = TokenConfig {
+        address: fixed::<20>(fixture["token"].as_str().context("token")?)?,
+        balance_slot: fixture["balance_slot"].as_u64().context("balance_slot")?,
+    };
+
+    // The native reference first: a bad fixture fails here with a clear error.
+    let expected = execute_derivation_statement(
+        &witness, &state_root, &POLICY_ID, 1, block_number, 0, 1, threshold_wei, Some(&token),
+    )?;
+
+    let elf_bytes = derivation_prover::load_derivation_elf()
+        .context("build it first: cd program-solvent-set && cargo prove build")?;
+    let stdin = derivation_prover::build_derivation_stdin(
+        &witness, &state_root, &POLICY_ID, 1, block_number, 0, 1, threshold_wei, Some(&token),
+    );
+    let client = zk_pof_agent::prover_settings::cpu_prover();
+    let elf = Elf::Static(Box::leak(elf_bytes.into_boxed_slice()));
+    let started = std::time::Instant::now();
+    let (public_values, report) =
+        client.execute(elf.clone(), stdin.clone()).run().context("emulation failed")?;
+    let emulate_ms = started.elapsed().as_millis();
+
+    // ZKPOF_PROVE=1 also generates and verifies a real compressed proof and
+    // reports its wall-clock time. The Groth16 wrap is not included.
+    let mut prove_ms: Option<u128> = None;
+    let mut setup_ms: Option<u128> = None;
+    if std::env::var("ZKPOF_PROVE").as_deref() == Ok("1") {
+        use sp1_sdk::blocking::ProveRequest;
+        use sp1_sdk::ProvingKey;
+        let t = std::time::Instant::now();
+        let pk = client.setup(elf).context("SP1 setup failed")?;
+        setup_ms = Some(t.elapsed().as_millis());
+        let t = std::time::Instant::now();
+        let proof = client.prove(&pk, stdin).compressed().run().context("proving failed")?;
+        prove_ms = Some(t.elapsed().as_millis());
+        client
+            .verify(&proof, pk.verifying_key(), None)
+            .context("SP1 rejected the proof it had just generated")?;
+    }
+    let got = zk_pof_common::solvent_derivation::DerivationPublicValues::abi_decode(
+        public_values.as_slice(),
+    )?;
+    if got.solvent_set_root != expected.solvent_set_root {
+        bail!("guest and native reference disagree on the set root");
+    }
+
+    println!(
+        "{}",
+        serde_json::json!({
+            "candidates": count,
+            "offset": offset,
+            "members": got.member_count,
+            "witness_bytes": witness_bytes,
+            "total_cycles": report.total_instruction_count(),
+            "emulate_ms": emulate_ms,
+            "setup_ms": setup_ms,
+            "compressed_prove_ms": prove_ms,
+            "block_number": block_number,
+        })
+    );
+    Ok(())
 }
 
 /// Prove the Stage B derivation statement and wrap it to Groth16.
@@ -257,6 +380,7 @@ fn main() -> Result<()> {
     let which = std::env::args().nth(1).unwrap_or_default();
     match which.as_str() {
         "derivation-compressed" => prove_derivation_compressed(),
+        "derivation-execute" => execute_derivation_fixture(),
         "derivation" => prove_derivation(),
         "membership" => prove_membership(),
         other => bail!(

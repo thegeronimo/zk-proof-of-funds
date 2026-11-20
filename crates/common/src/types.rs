@@ -52,7 +52,7 @@ pub struct Member {
     /// The first epoch in which this member will be included.
     pub effective_epoch: u64,
     /// Last balance observed (in wei). Private to the agent.
-    pub last_balance_wei: u64,
+    pub last_balance_wei: u128,
     /// Last block at which balance was checked.
     pub last_checked_block: u64,
 }
@@ -64,8 +64,9 @@ pub struct Member {
 pub struct Policy {
     /// Unique policy identifier (32 bytes).
     pub id: PolicyId,
-    /// Minimum balance in wei.
-    pub threshold_wei: u64,
+    /// Minimum balance in the asset's base units (wei for native ETH). 128 bits,
+    /// like the rest of the pipeline: 64 bits caps an 18-decimal asset at ~18.4 units.
+    pub threshold_wei: u128,
     /// Token to prove. `None` means native ETH.
     pub token_address: Option<[u8; 20]>,
     /// EVM chain ID.
@@ -215,7 +216,7 @@ pub struct BatchProofPublicOutputs {
     /// Computed Merkle root of the solvency tree.
     pub solvency_root: [u8; 32],
     /// Balance threshold for this policy (wei).
-    pub threshold_wei: u64,
+    pub threshold_wei: u128,
     /// Number of members in the tree.
     pub member_count: u32,
     /// Block number for the state proofs.

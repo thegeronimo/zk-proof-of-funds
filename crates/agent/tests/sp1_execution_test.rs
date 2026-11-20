@@ -298,7 +298,7 @@ fn test_sp1_single_member_solvent() {
         0x66, 0x77, 0x88, 0x99, 0x00, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE,
     ];
     let balance: u128 = 2_000_000_000_000_000_000; // 2 ETH
-    let threshold: u64 = 1_000_000_000_000_000_000; // 1 ETH
+    let threshold: u128 = 1_000_000_000_000_000_000; // 1 ETH
 
     let (state_root, proof_nodes) = build_single_account_proof(&address, 0, balance);
 
@@ -351,7 +351,7 @@ fn test_sp1_single_member_insolvent() {
         0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x00, 0x11, 0x22, 0x33, 0x44,
     ];
     let balance: u128 = 500_000_000_000_000_000; // 0.5 ETH
-    let threshold: u64 = 1_000_000_000_000_000_000; // 1 ETH
+    let threshold: u128 = 1_000_000_000_000_000_000; // 1 ETH
 
     let (state_root, proof_nodes) = build_single_account_proof(&address, 0, balance);
 
@@ -401,7 +401,7 @@ fn test_sp1_two_members_mixed_solvency() {
 
     let balance1: u128 = 5_000_000_000_000_000_000; // 5 ETH (solvent)
     let balance2: u128 = 100_000_000_000_000_000;   // 0.1 ETH (insolvent)
-    let threshold: u64 = 1_000_000_000_000_000_000; // 1 ETH
+    let threshold: u128 = 1_000_000_000_000_000_000; // 1 ETH
 
     let (state_root, proof1, proof2) = build_two_account_proofs(
         &addr1, balance1,
@@ -464,7 +464,7 @@ fn test_sp1_zero_balance() {
     let member_id = [0x03; 32];
     let policy_id = [0xDD; 32];
     let epoch = 1u64;
-    let threshold: u64 = 1_000_000_000_000_000_000; // 1 ETH
+    let threshold: u128 = 1_000_000_000_000_000_000; // 1 ETH
 
     let inputs = BatchProofInputs {
         state_root,
@@ -488,6 +488,42 @@ fn test_sp1_zero_balance() {
     assert_eq!(result.solvency_root, expected_root);
 }
 
+/// Test: a threshold above 2^64 wei (15,000 units of an 18-decimal asset).
+/// One wei short is insolvent; exactly at the threshold is solvent.
+#[test]
+fn test_sp1_threshold_above_u64() {
+    let address: [u8; 20] = [0x5A; 20];
+    let threshold: u128 = 15_000 * 1_000_000_000_000_000_000u128;
+    assert!(threshold > u64::MAX as u128);
+
+    let member_id = [0x07; 32];
+    let policy_id = [0xD1; 32];
+    let epoch = 9u64;
+
+    for (balance, status) in [(threshold - 1, 0u8), (threshold, 1u8)] {
+        let (state_root, proof_nodes) = build_single_account_proof(&address, 0, balance);
+        let inputs = BatchProofInputs {
+            state_root,
+            policy_id,
+            epoch,
+            threshold_wei: threshold,
+            block_number: 19_000_000,
+            chain_id: 1,
+            members: vec![MemberProofInput {
+                member_id,
+                watch_target: address,
+                proof_nodes,
+            }],
+        };
+        let result = execute_sp1_program(&inputs).expect("SP1 execution failed");
+        assert_eq!(result.threshold_wei, threshold);
+        let expected_leaf = compute_leaf_hash(&member_id, status, epoch, &policy_id);
+        assert_eq!(result.solvency_root, merkle::compute_root(&[expected_leaf]));
+        // uint128, right-aligned in its 32-byte slot.
+        assert_eq!(&result.public_values_abi[144..160], &threshold.to_be_bytes());
+    }
+}
+
 /// Test: Exact threshold balance (should be solvent — balance >= threshold).
 #[test]
 fn test_sp1_exact_threshold() {
@@ -495,8 +531,8 @@ fn test_sp1_exact_threshold() {
         0xFF, 0xEE, 0xDD, 0xCC, 0xBB, 0xAA, 0x99, 0x88, 0x77, 0x66,
         0x55, 0x44, 0x33, 0x22, 0x11, 0x00, 0xFF, 0xEE, 0xDD, 0xCC,
     ];
-    let threshold: u64 = 1_000_000_000_000_000_000; // 1 ETH
-    let balance: u128 = threshold as u128; // Exactly 1 ETH
+    let threshold: u128 = 1_000_000_000_000_000_000; // 1 ETH
+    let balance: u128 = threshold; // Exactly 1 ETH
 
     let (state_root, proof_nodes) = build_single_account_proof(&address, 0, balance);
 
@@ -537,7 +573,7 @@ fn test_abi_encoding_format() {
         0x66, 0x77, 0x88, 0x99, 0x00, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE,
     ];
     let balance: u128 = 2_000_000_000_000_000_000;
-    let threshold: u64 = 1_000_000_000_000_000_000;
+    let threshold: u128 = 1_000_000_000_000_000_000;
 
     let (state_root, proof_nodes) = build_single_account_proof(&address, 0, balance);
 
@@ -586,10 +622,10 @@ fn test_abi_encoding_format() {
     // Slot 3: solvency_root (bytes32)
     assert_eq!(&result.public_values_abi[96..128], &result.solvency_root);
 
-    // Slot 4: threshold_wei (uint64 — right-aligned)
+    // Slot 4: threshold_wei (uint128 — right-aligned)
     let threshold_slot = &result.public_values_abi[128..160];
-    assert_eq!(&threshold_slot[..24], &[0u8; 24]);
-    assert_eq!(&threshold_slot[24..32], &threshold.to_be_bytes());
+    assert_eq!(&threshold_slot[..16], &[0u8; 16]);
+    assert_eq!(&threshold_slot[16..32], &threshold.to_be_bytes());
 
     // Slot 5: member_count (uint32 — right-aligned)
     let mc_slot = &result.public_values_abi[160..192];

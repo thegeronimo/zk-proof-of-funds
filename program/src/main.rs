@@ -31,7 +31,7 @@ pub fn main() {
     let state_root: [u8; 32] = sp1_zkvm::io::read();
     let policy_id: [u8; 32] = sp1_zkvm::io::read();
     let epoch: u64 = sp1_zkvm::io::read();
-    let threshold_wei: u64 = sp1_zkvm::io::read();
+    let threshold_wei: u128 = sp1_zkvm::io::read();
     let block_number: u64 = sp1_zkvm::io::read();
     let chain_id: u64 = sp1_zkvm::io::read();
     let member_count: u32 = sp1_zkvm::io::read();
@@ -52,7 +52,7 @@ pub fn main() {
 
         // 2b. Determine status: compare balance >= threshold (both as big-endian U256)
         let mut threshold_bytes = [0u8; 32];
-        threshold_bytes[24..].copy_from_slice(&threshold_wei.to_be_bytes());
+        threshold_bytes[16..].copy_from_slice(&threshold_wei.to_be_bytes());
         let status: u8 = if balance_bytes >= threshold_bytes { 1 } else { 0 };
 
         // 2c. Compute leaf = SHA256(member_id || status || epoch || policy_id)

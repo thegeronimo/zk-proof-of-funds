@@ -11,12 +11,12 @@
 //! runs a full SP1 setup per program — expect minutes and significant RAM.
 
 use anyhow::{Context, Result};
-use sp1_sdk::blocking::{Elf, Prover, ProverClient};
+use sp1_sdk::blocking::{Elf, Prover};
 use sp1_sdk::{HashableKey, ProvingKey};
 
 fn vkey_for(name: &str, elf_bytes: Vec<u8>) -> Result<()> {
     eprintln!("[{name}] running SP1 setup (this takes a while)...");
-    let client = ProverClient::builder().cpu().build();
+    let client = zk_pof_agent::prover_settings::cpu_prover();
     let elf = Elf::Static(Box::leak(elf_bytes.into_boxed_slice()));
     let pk = client
         .setup(elf)

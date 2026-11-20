@@ -10,7 +10,7 @@
 //! toolchain. Build the ELF with: `cd program-membership && cargo prove build`.
 
 use anyhow::{Context, Result};
-use sp1_sdk::blocking::{Elf, Prover, ProveRequest, ProverClient, SP1Stdin};
+use sp1_sdk::blocking::{Elf, Prover, ProveRequest, SP1Stdin};
 use sp1_sdk::{HashableKey, ProvingKey};
 use std::path::PathBuf;
 use tracing::info;
@@ -90,7 +90,7 @@ pub fn execute_membership_program(
     scope_hash: &[u8; 32],
     context: &PresentationContext,
 ) -> Result<MembershipPublicValues> {
-    let client = ProverClient::builder().cpu().build();
+    let client = crate::prover_settings::cpu_prover();
     // Elf::Static needs 'static; leaking once per invocation is fine for the
     // CLI/test contexts this runs in.
     let elf = Elf::Static(Box::leak(elf_bytes.into_boxed_slice()));
@@ -128,7 +128,7 @@ pub fn prove_membership(
     scope_hash: &[u8; 32],
     context: &PresentationContext,
 ) -> Result<(Vec<u8>, MembershipPublicValues, String)> {
-    let client = ProverClient::builder().cpu().build();
+    let client = crate::prover_settings::cpu_prover();
     let elf = Elf::Static(Box::leak(elf_bytes.into_boxed_slice()));
     let stdin =
         build_membership_stdin(

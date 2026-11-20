@@ -13,7 +13,7 @@
 //!   state_root, policy_id, epoch, solvency_root, threshold_wei, member_count, block_number, chain_id
 //!
 //! The Solidity contract expects ABI-encoded public values:
-//!   abi.decode(publicValues, (bytes32, bytes32, uint64, bytes32, uint64, uint32, uint64, uint64))
+//!   abi.decode(publicValues, (bytes32, bytes32, uint64, bytes32, uint128, uint32, uint64, uint64))
 //!
 //! The host must re-encode from bincode → ABI for on-chain submission.
 
@@ -22,7 +22,7 @@ use alloy::primitives::{Address, FixedBytes};
 use alloy::signers::local::PrivateKeySigner;
 use alloy::sol_types::{SolStruct, SolValue, eip712_domain};
 use alloy::sol;
-use sp1_sdk::blocking::{Elf, ProverClient, Prover, ProveRequest, SP1Stdin};
+use sp1_sdk::blocking::{Elf, Prover, ProveRequest, SP1Stdin};
 use tracing::info;
 
 // Define the EIP-712 struct for trusted mode solvency assertion.
@@ -183,8 +183,8 @@ pub struct BatchProofInputs {
     pub policy_id: [u8; 32],
     /// Epoch number.
     pub epoch: u64,
-    /// Solvency threshold in wei (fits in u64 for now).
-    pub threshold_wei: u64,
+    /// Solvency threshold in wei.
+    pub threshold_wei: u128,
     /// Block number at which proofs were fetched.
     pub block_number: u64,
     /// Chain ID (e.g., 1 for mainnet).
@@ -209,7 +209,7 @@ pub struct ZkProofResult {
     /// Epoch committed by the program.
     pub epoch: u64,
     /// Threshold committed by the program.
-    pub threshold_wei: u64,
+    pub threshold_wei: u128,
     /// Member count committed by the program.
     pub member_count: u32,
     /// Block number committed by the program.
@@ -271,10 +271,10 @@ fn build_sp1_stdin(inputs: &BatchProofInputs) -> SP1Stdin {
 ///
 /// The SP1 program commits in this order:
 ///   state_root (bytes32), policy_id (bytes32), epoch (u64), solvency_root (bytes32),
-///   threshold_wei (u64), member_count (u32), block_number (u64), chain_id (u64)
+///   threshold_wei (u128), member_count (u32), block_number (u64), chain_id (u64)
 ///
 /// The Solidity contract decodes:
-///   abi.decode(publicValues, (bytes32, bytes32, uint64, bytes32, uint64, uint32, uint64, uint64))
+///   abi.decode(publicValues, (bytes32, bytes32, uint64, bytes32, uint128, uint32, uint64, uint64))
 fn decode_and_abi_encode_public_values(
     public_values: &mut sp1_sdk::SP1PublicValues,
 ) -> Result<ZkProofResult> {
@@ -283,12 +283,12 @@ fn decode_and_abi_encode_public_values(
     let policy_id: [u8; 32] = public_values.read();
     let epoch: u64 = public_values.read();
     let solvency_root: [u8; 32] = public_values.read();
-    let threshold_wei: u64 = public_values.read();
+    let threshold_wei: u128 = public_values.read();
     let member_count: u32 = public_values.read();
     let block_number: u64 = public_values.read();
     let chain_id: u64 = public_values.read();
 
-    // ABI-encode for Solidity: (bytes32, bytes32, uint64, bytes32, uint64, uint32, uint64, uint64)
+    // ABI-encode for Solidity: (bytes32, bytes32, uint64, bytes32, uint128, uint32, uint64, uint64)
     // Use alloy's SolValue encoding which produces standard ABI encoding
     let abi_encoded = (
         FixedBytes::<32>::from(state_root),
@@ -321,7 +321,7 @@ fn decode_and_abi_encode_public_values(
 /// (MPT proofs, hash chains, etc.) but without the expensive proving step.
 /// Returns the public values and solvency root.
 pub fn execute_sp1_program(inputs: &BatchProofInputs) -> Result<ZkProofResult> {
-    let client = ProverClient::builder().cpu().build();
+    let client = crate::prover_settings::cpu_prover();
     let elf = Elf::Static(Box::leak(load_batch_elf()?.into_boxed_slice()));
     let stdin = build_sp1_stdin(inputs);
 
@@ -353,7 +353,7 @@ pub fn execute_sp1_program(inputs: &BatchProofInputs) -> Result<ZkProofResult> {
 /// **Warning**: This is computationally expensive (minutes to hours depending
 /// on batch size and hardware). Use `execute_sp1_program()` for testing.
 pub fn generate_sp1_proof(inputs: &BatchProofInputs) -> Result<ZkProofResult> {
-    let client = ProverClient::builder().cpu().build();
+    let client = crate::prover_settings::cpu_prover();
     let elf = Elf::Static(Box::leak(load_batch_elf()?.into_boxed_slice()));
     let stdin = build_sp1_stdin(inputs);
     let pk = client.setup(elf)

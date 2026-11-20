@@ -399,7 +399,7 @@ contract SolvencyRootOracleTest is Test {
         // Create a ZK (non-trusted) policy
         bytes32 zkPolicyId = bytes32(uint256(0x02));
         PolicyRegistry.Policy memory policy = PolicyRegistry.Policy({
-            thresholdWei: 1 ether,
+            thresholdWei: 15_000 ether, // above 2^64 wei (about 18.4 ETH)
             tokenAddress: address(0),
             chainId: uint64(block.chainid),
             epochLengthBlocks: 100,
@@ -425,7 +425,7 @@ contract SolvencyRootOracleTest is Test {
             zkPolicyId,              // policyId
             epoch,                   // epoch
             root,                    // solvencyRoot
-            uint64(1 ether),         // thresholdWei
+            uint128(15_000 ether),   // thresholdWei, does not fit 64 bits
             memberCount,             // memberCount
             blockNumber,             // blockNumber
             uint64(block.chainid)    // chainId
@@ -465,7 +465,7 @@ contract SolvencyRootOracleTest is Test {
             bytes32(uint256(0x99)),       // wrong policyId
             uint64(1),
             root,
-            uint64(1 ether),
+            uint128(1 ether),
             uint32(5),
             uint64(block.number),
             uint64(block.chainid)
@@ -498,7 +498,7 @@ contract SolvencyRootOracleTest is Test {
 
         bytes32 root = bytes32(uint256(0xFF));
         bytes memory publicValues = abi.encode(
-            bytes32(0), zkPolicyId, uint64(1), root, uint64(1 ether),
+            bytes32(0), zkPolicyId, uint64(1), root, uint128(1 ether),
             uint32(5), uint64(block.number), uint64(block.chainid)
         );
 
@@ -510,7 +510,7 @@ contract SolvencyRootOracleTest is Test {
     function test_updateRoot_zkMode_reverts_trustedPolicy() public {
         bytes32 root = bytes32(uint256(0xFF));
         bytes memory publicValues = abi.encode(
-            bytes32(0), POLICY_ID, uint64(1), root, uint64(1 ether),
+            bytes32(0), POLICY_ID, uint64(1), root, uint128(1 ether),
             uint32(2), uint64(block.number), uint64(block.chainid)
         );
 

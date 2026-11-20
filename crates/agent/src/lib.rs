@@ -21,6 +21,7 @@ pub mod scheduler;
 pub mod rpc_fetcher;
 pub mod mpt_verifier;
 pub mod proof_worker;
+pub mod prover_settings;
 pub mod chain_publisher;
 pub mod policy_reader;
 pub mod merkle_service;

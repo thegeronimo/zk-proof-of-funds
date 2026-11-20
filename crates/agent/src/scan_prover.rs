@@ -10,7 +10,7 @@
 //! Build the ELF with: `cd program-receipt-scan && cargo prove build`.
 
 use anyhow::{Context, Result};
-use sp1_sdk::blocking::{Elf, Prover, ProveRequest, ProverClient, SP1Stdin};
+use sp1_sdk::blocking::{Elf, Prover, ProveRequest, SP1Stdin};
 use std::path::PathBuf;
 use tracing::info;
 
@@ -55,7 +55,7 @@ pub fn execute_scan_program(
     witness: &ScanWitness,
     token: &[u8; 20],
 ) -> Result<ScanPublicValues> {
-    let client = ProverClient::builder().cpu().build();
+    let client = crate::prover_settings::cpu_prover();
     let elf = Elf::Static(Box::leak(elf_bytes.into_boxed_slice()));
     let stdin = build_scan_stdin(witness, token);
 
@@ -81,7 +81,7 @@ pub fn prove_scan(
     witness: &ScanWitness,
     token: &[u8; 20],
 ) -> Result<(Vec<u8>, ScanPublicValues)> {
-    let client = ProverClient::builder().cpu().build();
+    let client = crate::prover_settings::cpu_prover();
     let elf = Elf::Static(Box::leak(elf_bytes.into_boxed_slice()));
     let stdin = build_scan_stdin(witness, token);
 

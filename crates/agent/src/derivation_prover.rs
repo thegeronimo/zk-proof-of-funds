@@ -10,7 +10,7 @@
 //! Build the ELF with: `cd program-solvent-set && cargo prove build`.
 
 use anyhow::{Context, Result};
-use sp1_sdk::blocking::{Elf, Prover, ProveRequest, ProverClient, SP1Stdin};
+use sp1_sdk::blocking::{Elf, Prover, ProveRequest, SP1Stdin};
 use sp1_sdk::{HashableKey, ProvingKey};
 use std::path::PathBuf;
 use tracing::info;
@@ -93,7 +93,7 @@ pub fn execute_derivation_program(
     threshold_wei: u128,
     token: Option<&TokenConfig>,
 ) -> Result<DerivationPublicValues> {
-    let client = ProverClient::builder().cpu().build();
+    let client = crate::prover_settings::cpu_prover();
     let elf = Elf::Static(Box::leak(elf_bytes.into_boxed_slice()));
     let stdin = build_derivation_stdin(
         witness, state_root, policy_id, epoch, block_number, prev_block_number, chain_id,
@@ -130,7 +130,7 @@ pub fn prove_derivation(
     threshold_wei: u128,
     token: Option<&TokenConfig>,
 ) -> Result<(Vec<u8>, DerivationPublicValues, String)> {
-    let client = ProverClient::builder().cpu().build();
+    let client = crate::prover_settings::cpu_prover();
     let elf = Elf::Static(Box::leak(elf_bytes.into_boxed_slice()));
     let stdin = build_derivation_stdin(
         witness, state_root, policy_id, epoch, block_number, prev_block_number, chain_id,

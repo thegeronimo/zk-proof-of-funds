@@ -16,7 +16,7 @@ import type {
 } from "@zk-proof-of-funds/sdk";
 import { apiClient } from "../services/apiClient";
 import { usePolicySelection } from "../hooks/usePolicySelection";
-import { findPolicy } from "../config/policies";
+import { findPolicy, thresholdBaseUnits } from "../config/policies";
 import PolicyPicker from "./PolicyPicker";
 import {
   Button,
@@ -107,7 +107,7 @@ export default function OperatorPanel() {
           <PolicyPicker compact />
           {policy && (
             <p className="text-xs text-gray-500 mt-3">
-              Catalog default threshold: {policy.threshold_wei.toLocaleString()} (
+              Catalog default threshold: {thresholdBaseUnits(policy).toLocaleString()} (
               {policy.token_address ? "token base units" : "wei"})
               {policy.token_address && ` · token ${policy.token_address}`}
             </p>

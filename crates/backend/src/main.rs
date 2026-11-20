@@ -1753,6 +1753,9 @@ async fn main() {
 
     info!("Starting Solvency Agent API server");
 
+    // Prover memory profile (ZKPOF_PROVER_PROFILE), before any proof work starts.
+    zk_pof_agent::prover_settings::apply_from_env();
+
     // Open database
     let db_path = std::env::var("DATABASE_PATH")
         .unwrap_or_else(|_| "solvency_agent.db".to_string());

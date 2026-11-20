@@ -5,6 +5,7 @@ import IdentityPanel from "./components/IdentityPanel";
 import ProofViewer from "./components/ProofViewer";
 import OperatorPanel from "./components/OperatorPanel";
 import MonitoredMode from "./components/MonitoredMode";
+import PolicyConsole, { CONSOLE_ROOT } from "./console/PolicyConsole";
 import { usePolicySelection } from "./hooks/usePolicySelection";
 import { findPolicy } from "./config/policies";
 
@@ -31,6 +32,14 @@ const NAV = [
 /** Whether this build exposes the operator console at all. */
 const OPERATOR_CONSOLE_ENABLED =
   import.meta.env.VITE_ENABLE_OPERATOR_CONSOLE === "1";
+
+/**
+ * The policy console, where the registry owner creates and manages policies.
+ * Same treatment as the operator console: its own route, an opt-in build
+ * flag, never in NAV. It also has its own shell, so it is rendered outside
+ * the main app's layout.
+ */
+const POLICY_CONSOLE_ENABLED = import.meta.env.VITE_ENABLE_POLICY_CONSOLE === "1";
 
 function NavLink({ to, children }: { to: string; children: React.ReactNode }) {
   const { pathname } = useLocation();
@@ -66,6 +75,14 @@ function PolicyBadge() {
 }
 
 export default function App() {
+  const { pathname } = useLocation();
+  if (POLICY_CONSOLE_ENABLED && (pathname === CONSOLE_ROOT || pathname.startsWith(`${CONSOLE_ROOT}/`))) {
+    return (
+      <Routes>
+        <Route path={`${CONSOLE_ROOT}/*`} element={<PolicyConsole />} />
+      </Routes>
+    );
+  }
   return (
     <div className="min-h-screen bg-gray-50">
       <nav className="bg-white border-b border-gray-200 px-4 py-3 sticky top-0 z-10">

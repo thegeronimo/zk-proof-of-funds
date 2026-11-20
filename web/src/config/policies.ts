@@ -13,7 +13,12 @@ import catalog from "@zkpof/policies.json";
 export interface PolicyConfig {
   id: string;
   description: string;
-  threshold_wei: number;
+  /**
+   * Minimum balance in the asset's base units. A decimal string for anything
+   * above 2^53, which a JSON number cannot hold exactly; small values may stay
+   * numbers.
+   */
+  threshold_wei: number | string;
   token_address: string | null;
   chain_id: number;
   epoch_length_blocks: number;
@@ -43,16 +48,30 @@ export function isValidPolicyId(policyId: string): boolean {
   return /^(0x)?[0-9a-fA-F]{64}$/.test(policyId.trim());
 }
 
+/** The threshold as an exact integer, whichever way the catalog wrote it. */
+export function thresholdBaseUnits(policy: PolicyConfig): bigint {
+  return BigInt(policy.threshold_wei);
+}
+
+/** Group an integer's digits with commas, without going through a float. */
+function groupDigits(value: bigint): string {
+  return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
 /**
  * Human-readable threshold. ERC-20 policies are denominated in the token's own
  * units, so only native-ETH thresholds get a wei → ETH conversion.
  */
 export function formatThreshold(policy: PolicyConfig): string {
+  const units = thresholdBaseUnits(policy);
   if (policy.token_address) {
-    return `${policy.threshold_wei.toLocaleString()} base units`;
+    return `${groupDigits(units)} base units`;
   }
-  const eth = policy.threshold_wei / 1e18;
-  return `${eth.toLocaleString(undefined, { maximumFractionDigits: 6 })} ETH`;
+  const WEI = 10n ** 18n;
+  const whole = units / WEI;
+  // Six decimal places, trailing zeros dropped.
+  const frac = ((units % WEI) / 10n ** 12n).toString().padStart(6, "0").replace(/0+$/, "");
+  return `${groupDigits(whole)}${frac ? `.${frac}` : ""} ETH`;
 }
 
 /** Short asset label for chips and table cells. */

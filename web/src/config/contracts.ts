@@ -93,6 +93,13 @@ export const SOLVENT_SET_ORACLE_ABI = [
   },
   {
     type: "function",
+    name: "policyConfigHash",
+    stateMutability: "view",
+    inputs: [{ name: "policyId", type: "bytes32" }],
+    outputs: [{ name: "", type: "bytes32" }],
+  },
+  {
+    type: "function",
     name: "effectiveScopeHash",
     stateMutability: "view",
     inputs: [{ name: "policyId", type: "bytes32" }],
@@ -154,39 +161,103 @@ export const SOLVENT_SET_ORACLE_ABI = [
   },
 ] as const;
 
-/** Minimal `PolicyRegistry` ABI — used to show the on-chain policy terms. */
+/** The `PolicyRegistry.Policy` struct, in declaration order. */
+const POLICY_TUPLE = [
+  { name: "thresholdWei", type: "uint256" },
+  { name: "tokenAddress", type: "address" },
+  { name: "chainId", type: "uint64" },
+  { name: "epochLengthBlocks", type: "uint64" },
+  { name: "maxBlockAge", type: "uint64" },
+  { name: "rootTTLBlocks", type: "uint64" },
+  { name: "operator", type: "address" },
+  { name: "scope", type: "string" },
+  { name: "trustedMode", type: "bool" },
+  { name: "active", type: "bool" },
+  { name: "startBlock", type: "uint64" },
+  { name: "version", type: "uint32" },
+] as const;
+
+const BYTES32_ID = [{ name: "policyId", type: "bytes32" }] as const;
+
+/**
+ * `PolicyRegistry` ABI: the views every screen reads, plus the owner-only
+ * writes, the creation event and the custom errors the policy console uses.
+ */
 export const POLICY_REGISTRY_ABI = [
   {
     type: "function",
     name: "getPolicy",
     stateMutability: "view",
-    inputs: [{ name: "policyId", type: "bytes32" }],
-    outputs: [
-      {
-        name: "",
-        type: "tuple",
-        components: [
-          { name: "thresholdWei", type: "uint256" },
-          { name: "tokenAddress", type: "address" },
-          { name: "chainId", type: "uint64" },
-          { name: "epochLengthBlocks", type: "uint64" },
-          { name: "maxBlockAge", type: "uint64" },
-          { name: "rootTTLBlocks", type: "uint64" },
-          { name: "operator", type: "address" },
-          { name: "scope", type: "string" },
-          { name: "trustedMode", type: "bool" },
-          { name: "active", type: "bool" },
-        ],
-      },
-    ],
+    inputs: BYTES32_ID,
+    outputs: [{ name: "", type: "tuple", components: POLICY_TUPLE }],
   },
   {
     type: "function",
     name: "policyExists",
     stateMutability: "view",
-    inputs: [{ name: "policyId", type: "bytes32" }],
+    inputs: BYTES32_ID,
     outputs: [{ name: "", type: "bool" }],
   },
+  {
+    type: "function",
+    name: "policyFrozen",
+    stateMutability: "view",
+    inputs: BYTES32_ID,
+    outputs: [{ name: "", type: "bool" }],
+  },
+  {
+    type: "function",
+    name: "configHash",
+    stateMutability: "view",
+    inputs: BYTES32_ID,
+    outputs: [{ name: "", type: "bytes32" }],
+  },
+  {
+    type: "function",
+    name: "owner",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ name: "", type: "address" }],
+  },
+  {
+    type: "function",
+    name: "createPolicy",
+    stateMutability: "nonpayable",
+    inputs: [...BYTES32_ID, { name: "policy", type: "tuple", components: POLICY_TUPLE }],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "updatePolicy",
+    stateMutability: "nonpayable",
+    inputs: [...BYTES32_ID, { name: "policy", type: "tuple", components: POLICY_TUPLE }],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "deactivatePolicy",
+    stateMutability: "nonpayable",
+    inputs: BYTES32_ID,
+    outputs: [],
+  },
+  {
+    type: "event",
+    name: "PolicyCreated",
+    inputs: [
+      { name: "policyId", type: "bytes32", indexed: true },
+      { name: "operator", type: "address", indexed: true },
+    ],
+  },
+  { type: "error", name: "PolicyAlreadyExists", inputs: BYTES32_ID },
+  { type: "error", name: "PolicyNotFound", inputs: BYTES32_ID },
+  { type: "error", name: "InvalidOperator", inputs: [] },
+  { type: "error", name: "MaxBlockAgeTooHigh", inputs: [{ name: "maxBlockAge", type: "uint64" }] },
+  { type: "error", name: "ZeroEpochLength", inputs: [] },
+  { type: "error", name: "ZeroRootTTL", inputs: [] },
+  { type: "error", name: "NotAuthorized", inputs: [] },
+  { type: "error", name: "PolicyIsFrozen", inputs: BYTES32_ID },
+  { type: "error", name: "SemanticsChangeRequiresVersionBump", inputs: BYTES32_ID },
+  { type: "error", name: "OwnableUnauthorizedAccount", inputs: [{ name: "account", type: "address" }] },
 ] as const;
 
 /**

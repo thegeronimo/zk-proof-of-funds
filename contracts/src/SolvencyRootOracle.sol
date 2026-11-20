@@ -297,11 +297,11 @@ contract SolvencyRootOracle is ISolvencyOracle, Ownable, EIP712 {
             bytes32 proofPolicyId,
             uint64 proofEpoch,
             bytes32 proofRoot,
-            /* uint64 thresholdWei */,
+            /* uint128 thresholdWei */,
             uint32 proofMemberCount,
             uint64 proofBlockNumber,
             uint64 proofChainId
-        ) = abi.decode(publicValues, (bytes32, bytes32, uint64, bytes32, uint64, uint32, uint64, uint64));
+        ) = abi.decode(publicValues, (bytes32, bytes32, uint64, bytes32, uint128, uint32, uint64, uint64));
 
         if (proofPolicyId != policyId ||
             proofEpoch != epoch ||

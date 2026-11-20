@@ -16,11 +16,33 @@ const b64urlDecode = (s) => {
   return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 };
 
-function show(kind, text) {
-  $("result-section").hidden = false;
-  const el = $("result");
-  el.className = kind;
-  el.textContent = text;
+const VIEWS = ["ask", "checking", "done", "refused"];
+function view(name) {
+  for (const v of VIEWS) $("view-" + v).hidden = v !== name;
+}
+
+// What a refusal means to the customer. The code is shown small underneath,
+// for whoever they ask for help.
+const WHY = {
+  challenge_expired: "The request ran out of time before your proof arrived. Requests last ten minutes.",
+  challenge_used: "This proof has already been used. Each one counts once.",
+  challenge_wrong_account: "This proof was made for a different account than the one you are signed in to.",
+  unknown_challenge: "We did not recognise the request this proof answers.",
+  root_expired: "The list of qualifying wallets has been replaced by a newer one since you started.",
+  root_revoked: "The list of qualifying wallets was withdrawn.",
+  root_changed: "The list of qualifying wallets changed since you started.",
+  root_not_found: "The list of qualifying wallets is not available right now.",
+  provenance_too_low: "The current list of qualifying wallets is not one we accept yet.",
+  proof_invalid: "The proof did not check out.",
+  proof_malformed: "What came back was not a complete proof. The link may have been cut short.",
+  public_inputs_mismatch: "The proof was made for different details than the ones we asked about.",
+  unknown_action: "This offer is no longer available.",
+  internal: "Something went wrong on our side. Please try again.",
+};
+function refused(code, fallback) {
+  $("refused-why").textContent = WHY[code] || fallback || (code ? "The proof that came back could not be accepted." : WHY.internal);
+  $("refused-code").textContent = code ? "Reference: " + code : "";
+  view("refused");
 }
 
 async function api(path, init) {
@@ -34,19 +56,19 @@ const fmt = (unix) => new Date(unix * 1000).toLocaleString();
 
 async function loadGrants() {
   const { ok, body } = await api("/v1/grants");
-  const rows = $("grants").querySelector("tbody");
-  rows.replaceChildren();
   const list = ok && body ? body.grants : [];
-  $("grants-empty").hidden = list.length > 0;
-  $("grants").hidden = list.length === 0;
-  for (const g of list) {
-    const tr = document.createElement("tr");
-    for (const v of [g.action, String(g.epoch), fmt(g.grantedAt), fmt(g.expiresAt), g.status]) {
-      const td = document.createElement("td");
-      td.textContent = v;
-      tr.appendChild(td);
-    }
-    rows.appendChild(tr);
+  const ul = $("grants");
+  ul.replaceChildren();
+  $("grants-section").hidden = list.length === 0;
+  for (const g of list.slice().reverse()) {
+    const li = document.createElement("li");
+    const what = document.createElement("span");
+    what.textContent = g.action;
+    const state = document.createElement("span");
+    state.className = "state" + (g.status === "expired" ? " expired" : "");
+    state.textContent = g.status === "expired" ? "Ran out " + fmt(g.expiresAt) : "Confirmed until " + fmt(g.expiresAt);
+    li.append(what, state);
+    ul.appendChild(li);
   }
 }
 
@@ -61,7 +83,7 @@ async function startProve(cfg) {
     });
     if (!issued.ok) {
       const e = issued.body && issued.body.error;
-      show("err", `Could not issue a request: ${e ? `${e.code}: ${e.message}` : `HTTP ${issued.status}`}`);
+      refused(e && e.code, "We could not start this just now. Please try again.");
       return;
     }
     const r = b64urlEncode(JSON.stringify(issued.body.request));
@@ -90,17 +112,17 @@ async function submitFragment() {
   try {
     bundle = JSON.parse(b64urlDecode(encoded));
   } catch (e) {
-    show("err", `The proof in the link could not be decoded: ${e.message}`);
+    refused("proof_malformed");
     return;
   }
-  show("info", "Verifying your proof…");
+  view("checking");
   const res = await api("/v1/proofs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(bundle) });
   if (res.ok && res.body && res.body.grant) {
-    const g = res.body.grant;
-    show("ok", `Granted: ${g.action} (epoch ${g.epoch}), valid until ${fmt(g.expiresAt)}.\n${JSON.stringify(g)}`);
+    $("done-until").textContent = fmt(res.body.grant.expiresAt);
+    view("done");
   } else {
     const e = res.body && res.body.error;
-    show("err", `Not granted. ${e ? `${e.code}: ${e.message}` : `HTTP ${res.status}`}`);
+    refused(e && e.code);
   }
 }
 
@@ -109,6 +131,7 @@ async function submitFragment() {
   $("account").textContent = cfg.account;
   $("dev-note").hidden = !(devMode && cfg.devKeyAvailable);
   $("prove").addEventListener("click", () => startProve(cfg));
+  $("retry").addEventListener("click", () => { view("ask"); startProve(cfg); });
   await submitFragment();
   await loadGrants();
 })();

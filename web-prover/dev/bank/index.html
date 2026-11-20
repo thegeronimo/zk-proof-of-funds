@@ -7,35 +7,61 @@
   <link rel="stylesheet" href="bank.css">
 </head>
 <body>
-  <header>
-    <h1>Demo Bank</h1>
-    <p class="banner">Development harness: a stand-in relying party. Not a real bank; nothing here is authenticated.</p>
+  <p class="banner">Development harness: a stand-in bank. Not a real bank; nothing here is authenticated.</p>
+  <header class="top">
+    <span class="logo" aria-hidden="true">D</span>
+    <span class="name">Demo Bank</span>
+    <span class="acct">Signed in as <strong id="account">…</strong></span>
   </header>
-  <main>
-    <section>
-      <h2>Account</h2>
-      <p>Signed in as <strong id="account">…</strong></p>
-    </section>
 
-    <section>
-      <h2>Card tier</h2>
-      <p>Show that you hold enough funds, without telling us which wallet is yours.</p>
-      <button id="prove" type="button">Prove you qualify for the Gold tier</button>
+  <main>
+    <!-- Asked to prove -->
+    <section id="view-ask" class="card">
+      <p class="eyebrow">Gold card tier</p>
+      <h1>Show you hold enough to qualify</h1>
+      <p class="lede">You prove it from your own wallet. We never see which wallet is yours or how much is in it.</p>
+      <ul class="facts">
+        <li><span class="tick" aria-hidden="true">✓</span><span><strong>We learn one thing:</strong> that you control a wallet on the list of wallets that qualify.</span></li>
+        <li><span class="tick" aria-hidden="true">✓</span><span><strong>You sign a message, not a payment.</strong> Nothing leaves your wallet.</span></li>
+        <li><span class="tick" aria-hidden="true">✓</span><span><strong>It happens on a separate page,</strong> not on this site, so this site cannot read your wallet address.</span></li>
+      </ul>
+      <button id="prove" type="button" class="primary">Prove you qualify</button>
+      <p class="small">Takes about a minute. You will come back here when it is done.</p>
+      <p id="ask-error" class="error" role="alert" hidden></p>
       <p id="dev-note" class="dev" hidden>Development only: this page was opened with <code>?dev=1</code>, so the prover link will carry the fixture's development key (<code>?devkey=</code>).</p>
     </section>
 
-    <section id="result-section" hidden>
-      <h2>Result</h2>
-      <div id="result" role="status"></div>
+    <!-- Checking -->
+    <section id="view-checking" class="card center" hidden>
+      <div class="spinner" aria-hidden="true"></div>
+      <h1 role="status">Checking your proof…</h1>
     </section>
 
-    <section>
-      <h2>Your grants</h2>
-      <p id="grants-empty" hidden>No grants yet.</p>
-      <table id="grants" hidden>
-        <thead><tr><th>Action</th><th>Epoch</th><th>Granted</th><th>Expires</th><th>Status</th></tr></thead>
-        <tbody></tbody>
-      </table>
+    <!-- Confirmed -->
+    <section id="view-done" class="card center" hidden>
+      <div class="badge ok" aria-hidden="true">✓</div>
+      <h1 role="status">Confirmed</h1>
+      <p class="lede">You qualify for the <strong>Gold card tier</strong>.</p>
+      <dl class="rows">
+        <div><dt>Confirmed until</dt><dd id="done-until">…</dd></div>
+        <div><dt>What we received</dt><dd>A proof that you qualify. No wallet address, no balance.</dd></div>
+      </dl>
+      <p class="small">After that date we will ask you to prove it again.</p>
+    </section>
+
+    <!-- Not confirmed -->
+    <section id="view-refused" class="card center" hidden>
+      <div class="badge no" aria-hidden="true">!</div>
+      <h1 role="alert">We could not confirm this</h1>
+      <p id="refused-why" class="lede"></p>
+      <button id="retry" type="button" class="primary">Try again</button>
+      <p class="small">Nothing was taken from your wallet, and we still do not know which wallet you used.</p>
+      <p id="refused-code" class="code"></p>
+    </section>
+
+    <section id="grants-section" class="card plain" hidden>
+      <h2>Your confirmations</h2>
+      <ul id="grants" class="grants"></ul>
     </section>
   </main>
   <script src="bank.js"></script>

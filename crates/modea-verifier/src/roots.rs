@@ -48,6 +48,12 @@ pub trait RootSource: Send + Sync {
     /// `head_block > valid_until`, exactly as `verifyMembership` does with
     /// `block.number`.
     fn head_block(&self) -> anyhow::Result<u64>;
+    /// Every policy this source has an entry for, in a stable order. Used
+    /// only by the staff console to offer policies to pick from; a source
+    /// that cannot enumerate returns nothing.
+    fn policies(&self) -> anyhow::Result<Vec<[u8; 32]>> {
+        Ok(Vec::new())
+    }
 }
 
 /// Contents of a roots JSON file.
@@ -112,5 +118,11 @@ impl RootSource for StaticRootSource {
 
     fn head_block(&self) -> anyhow::Result<u64> {
         Ok(self.inner.read().unwrap().head_block)
+    }
+
+    fn policies(&self) -> anyhow::Result<Vec<[u8; 32]>> {
+        let g = self.inner.read().unwrap();
+        let set: std::collections::BTreeSet<[u8; 32]> = g.roots.iter().map(|r| r.policy_id).collect();
+        Ok(set.into_iter().collect())
     }
 }

@@ -3,10 +3,10 @@
 use crate::config::{ApprovedStatements, Config, TierConfig, ToolchainIdentity, PROOF_SYSTEM};
 use crate::error::VerifyError;
 use crate::roots::{RootRecord, RootSource};
-use crate::store::{Grant, Store};
+use crate::store::{Grant, Store, StoredRequirement, OUTCOME_GRANTED};
 use rand::RngCore;
 use sha2::{Digest, Sha256};
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 use zk_pof_modea_core::mode_a::{ProofRequest, REQUEST_SCHEMA_VERSION, STATEMENT_VERSION};
 use zk_pof_modea_toolchain::{Toolchain, ZK_PROOF_LEN};
 
@@ -67,13 +67,16 @@ pub struct GrantView {
 }
 
 pub struct Verifier {
-    cfg: Config,
+    pub(crate) cfg: Config,
     approved: ApprovedStatements,
-    identity: ToolchainIdentity,
+    pub(crate) identity: ToolchainIdentity,
     toolchain: Toolchain,
-    roots: Arc<dyn RootSource>,
-    store: Store,
-    clock: Arc<dyn Clock>,
+    pub(crate) roots: Arc<dyn RootSource>,
+    pub(crate) store: Store,
+    pub(crate) clock: Arc<dyn Clock>,
+    /// Requirements staff created at run time (`src/staff.rs`), mirrored
+    /// from the database. The config file's tiers are never in here.
+    pub(crate) added: RwLock<Vec<StoredRequirement>>,
 }
 
 impl Verifier {
@@ -91,7 +94,17 @@ impl Verifier {
         let approved = cfg.approved();
         let identity = ToolchainIdentity::linked();
         identity.check_approved(&approved, STATEMENT_VERSION)?;
-        Ok(Self { cfg, approved, identity, toolchain, roots, store, clock })
+        // A stored requirement whose action the config file now also defines
+        // is ignored: the config file wins.
+        let added = store.requirements()?.into_iter().filter(|r| cfg.tier(&r.tier.action).is_none()).collect();
+        Ok(Self { cfg, approved, identity, toolchain, roots, store, clock, added: RwLock::new(added) })
+    }
+
+    /// The tier for an action: from the config file, else one staff created.
+    pub(crate) fn tier(&self, action: &str) -> Option<TierConfig> {
+        self.cfg.tier(action).cloned().or_else(|| {
+            self.added.read().unwrap().iter().find(|r| r.tier.action == action).map(|r| r.tier.clone())
+        })
     }
 
     pub fn config(&self) -> &Config {
@@ -100,7 +113,7 @@ impl Verifier {
 
     /// Every check `SolventSetOracle.verifyMembership` makes on a root entry,
     /// plus the tier's own pins. Used at issuance and again at verification.
-    fn check_root(&self, tier: &TierConfig, rec: &RootRecord, epoch: u64) -> Result<(), VerifyError> {
+    pub(crate) fn check_root(&self, tier: &TierConfig, rec: &RootRecord, epoch: u64) -> Result<(), VerifyError> {
         if rec.chain_id != self.cfg.chain_id || rec.oracle != self.cfg.oracle {
             return Err(VerifyError::WrongEligibilitySource);
         }
@@ -132,7 +145,7 @@ impl Verifier {
         if account_id.is_empty() {
             return Err(VerifyError::Unauthenticated);
         }
-        let tier = self.cfg.tier(action).ok_or(VerifyError::UnknownAction)?;
+        let tier = &self.tier(action).ok_or(VerifyError::UnknownAction)?;
         let rec = self
             .roots
             .latest(&tier.policy_id)
@@ -173,6 +186,17 @@ impl Verifier {
             Err(VerifyError::Internal(detail)) => tracing::error!(%detail, "proof submission failed internally"),
             Err(e) => tracing::info!(code = e.code(), proof_len = sub.proof.len(), "proof submission rejected"),
         }
+        // Keep the outcome for the staff log: which challenge, which account
+        // reference, the outcome code and the time. Nothing from the proof.
+        // A failure to record never changes the outcome.
+        if !account_id.is_empty() {
+            let outcome = result.as_ref().map_or_else(|e| e.code(), |_| OUTCOME_GRANTED);
+            if let Err(e) =
+                self.store.record_attempt(&sub.challenge, &account_field(account_id), outcome, self.clock.now_unix())
+            {
+                tracing::error!(detail = ?e, "could not record the submission outcome");
+            }
+        }
         result
     }
 
@@ -212,7 +236,7 @@ impl Verifier {
         if sub.action.as_deref().is_some_and(|a| a != req.action) {
             return Err(VerifyError::ActionMismatch);
         }
-        let tier = self.cfg.tier(&req.action).ok_or(VerifyError::UnknownAction)?;
+        let tier = &self.tier(&req.action).ok_or(VerifyError::UnknownAction)?;
 
         // Eligibility source and policy.
         if req.chain_id != self.cfg.chain_id || req.oracle != self.cfg.oracle {

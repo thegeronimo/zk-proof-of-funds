@@ -97,6 +97,36 @@ independent pin compared with what the linked toolchain crate embeds, so a
 circuit or Barretenberg change must be approved here before the service will
 start.
 
+## Staff API
+
+For the bank's own staff console ([docs/BANK_CONSOLE.md](../../docs/BANK_CONSOLE.md)),
+in `src/staff.rs`. Mounted only when `ZKPOF_MODEA_STAFF_TOKEN` is set; every
+route needs `Authorization: Bearer <token>`. The token is a stand-in for a
+real staff sign-in. The routes are under `/staff/v1/`, not `/v1/`, so a
+frontend that proxies `/v1/*` from customers' browsers does not expose them.
+
+| Endpoint | What |
+|---|---|
+| `GET /staff/v1/overview` | Relying party, chain, oracle, request lifetime, head block, the pinned statement |
+| `GET /staff/v1/policies` | The latest root of each policy the `RootSource` can see, on the configured chain and oracle |
+| `GET /staff/v1/requirements` | Every tier: the config file's and the ones staff added, each with its latest root, why it cannot be used right now (a code, or null) and counts |
+| `POST /staff/v1/requirements` | Add a tier: `{action, label, policyId, policyConfigHash, minStreak, minProvenance, grantTtlSecs}`. The policy must have a root, and `policyConfigHash` must be that root's |
+| `DELETE /staff/v1/requirements/:action` | Remove a tier staff added. Config-file tiers cannot be removed here. Grants already given are kept; outstanding requests for it fail with `unknown_action` |
+| `GET /staff/v1/checks?limit=` | Issued requests, newest first, with status `confirmed`, `refused`, `waiting` or `expired` |
+| `GET /staff/v1/checks/:challenge` | One request, every submission against it, its tier and the root as it is now |
+
+Tiers staff add live in the `requirements` table. A tier is looked up in the
+config file first, then there; a stored tier whose action the config file
+also defines is ignored.
+
+Every call to `submit_proof` by an authenticated account writes one row to
+`attempts`: challenge, account field, outcome (`granted` or the error code)
+and time. Nothing from the proof is stored. A submission the HTTP layer
+rejects first (unreadable body, bad hex, wrong `statementVersion`) never
+reaches `submit_proof` and is not recorded. Failing to write the row is
+logged and does not change the outcome. The account shown to staff is the
+32-byte account field (SHA-256 of the account id), not the id.
+
 ## Not done
 
 - **On-chain `RootSource`.** Only `StaticRootSource` (JSON file / in-memory)
@@ -105,6 +135,10 @@ start.
 - **Customer authentication.** `DemoHeaderAuthenticator` is a stand-in.
 - No rate limiting, no pruning of expired unused challenges, no grant
   revocation endpoint, no TLS.
+- **Staff authentication.** One shared bearer token: no accounts, no roles,
+  no record of who added or removed a tier.
+- The `attempts` table grows without bound, and an authenticated account can
+  add rows to it at will (there is no rate limiting).
 - Verification shells out to `bb`, and `Toolchain::locate()` also requires
   `nargo` to be installed even though the verifier never compiles a circuit.
 - Only one statement version can be verified by a given build (the toolchain

@@ -1,5 +1,6 @@
 //! SQLite persistence: issued requests (challenges) and tier grants.
 
+use crate::config::TierConfig;
 use crate::error::VerifyError;
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use std::sync::Mutex;
@@ -25,6 +26,63 @@ CREATE TABLE IF NOT EXISTS grants (
     expires_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS grants_account ON grants(account);
+CREATE TABLE IF NOT EXISTS attempts (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    challenge TEXT NOT NULL,
+    account   TEXT NOT NULL,
+    outcome   TEXT NOT NULL,
+    at        INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS attempts_challenge ON attempts(challenge);
+CREATE TABLE IF NOT EXISTS requirements (
+    action     TEXT PRIMARY KEY,
+    label      TEXT NOT NULL,
+    tier_json  TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+";
+
+/// Outcome recorded for a submission that was granted.
+pub const OUTCOME_GRANTED: &str = "granted";
+
+/// A requirement (tier) created by staff at run time.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredRequirement {
+    pub tier: TierConfig,
+    pub label: String,
+    pub created_at: u64,
+}
+
+/// One proof submission, as kept for the staff log. Deliberately holds no
+/// proof bytes and no public inputs: only which challenge, which account
+/// reference, what the outcome was and when.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Attempt {
+    /// `granted`, or a [`VerifyError::code`].
+    pub outcome: String,
+    pub at: u64,
+}
+
+/// An issued request with what happened to it, for the staff log.
+#[derive(Debug, Clone)]
+pub struct CheckRow {
+    /// Hex of the 32-byte account field the challenge was issued to.
+    pub account: String,
+    pub request: ProofRequest,
+    pub issued_at: u64,
+    pub grant: Option<Grant>,
+    pub attempts: u32,
+    pub last_outcome: Option<String>,
+    pub last_attempt_at: Option<u64>,
+}
+
+const CHECK_SELECT: &str = "
+SELECT r.account, r.request_json, r.issued_at,
+       g.id, g.action, g.policy_id, g.epoch, g.granted_at, g.expires_at,
+       (SELECT COUNT(*) FROM attempts a WHERE a.challenge = r.challenge),
+       (SELECT a.outcome FROM attempts a WHERE a.challenge = r.challenge ORDER BY a.id DESC LIMIT 1),
+       (SELECT a.at FROM attempts a WHERE a.challenge = r.challenge ORDER BY a.id DESC LIMIT 1)
+FROM requests r LEFT JOIN grants g ON g.challenge = r.challenge
 ";
 
 /// A request as stored at issuance.
@@ -184,5 +242,124 @@ impl Store {
             });
         }
         Ok(out)
+    }
+
+    /// Record one submission for the staff log. Never stores proof bytes.
+    pub fn record_attempt(&self, challenge: &[u8; 32], account: &[u8; 32], outcome: &str, now: u64) -> Result<(), VerifyError> {
+        self.conn
+            .lock()
+            .unwrap()
+            .execute(
+                "INSERT INTO attempts (challenge, account, outcome, at) VALUES (?1, ?2, ?3, ?4)",
+                params![h(challenge), h(account), outcome, now as i64],
+            )
+            .map_err(VerifyError::internal)?;
+        Ok(())
+    }
+
+    /// Submissions against one challenge, oldest first.
+    pub fn attempts(&self, challenge: &[u8; 32]) -> Result<Vec<Attempt>, VerifyError> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn
+            .prepare("SELECT outcome, at FROM attempts WHERE challenge = ?1 ORDER BY id")
+            .map_err(VerifyError::internal)?;
+        let rows = stmt
+            .query_map(params![h(challenge)], |r| Ok(Attempt { outcome: r.get(0)?, at: r.get::<_, i64>(1)? as u64 }))
+            .map_err(VerifyError::internal)?;
+        rows.collect::<Result<_, _>>().map_err(VerifyError::internal)
+    }
+
+    fn check_rows(&self, tail: &str, args: &[&dyn rusqlite::ToSql]) -> Result<Vec<CheckRow>, VerifyError> {
+        type Raw = (String, String, i64, Option<i64>, Option<String>, Option<String>, Option<i64>, Option<i64>, Option<i64>, i64, Option<String>, Option<i64>);
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare(&format!("{CHECK_SELECT} {tail}")).map_err(VerifyError::internal)?;
+        let rows = stmt
+            .query_map(args, |r| -> rusqlite::Result<Raw> {
+                Ok((
+                    r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?,
+                    r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?, r.get(11)?,
+                ))
+            })
+            .map_err(VerifyError::internal)?;
+        let corrupt = || VerifyError::Internal("corrupt check row".into());
+        let mut out = Vec::new();
+        for row in rows {
+            let (account, json, issued_at, gid, gaction, gpolicy, gepoch, granted_at, expires_at, attempts, last_outcome, last_at) =
+                row.map_err(VerifyError::internal)?;
+            let request: ProofRequest = serde_json::from_str(&json).map_err(VerifyError::internal)?;
+            let grant = match (gid, gaction, gpolicy, gepoch, granted_at, expires_at) {
+                (Some(id), Some(action), Some(policy), Some(epoch), Some(granted_at), Some(expires_at)) => Some(Grant {
+                    id,
+                    action,
+                    policy_id: hex::decode(policy).ok().and_then(|b| b.try_into().ok()).ok_or_else(corrupt)?,
+                    epoch: epoch as u64,
+                    granted_at: granted_at as u64,
+                    expires_at: expires_at as u64,
+                }),
+                _ => None,
+            };
+            out.push(CheckRow {
+                account,
+                request,
+                issued_at: issued_at as u64,
+                grant,
+                attempts: attempts as u32,
+                last_outcome,
+                last_attempt_at: last_at.map(|v| v as u64),
+            });
+        }
+        Ok(out)
+    }
+
+    /// Issued requests with their outcome, newest first.
+    pub fn checks(&self, limit: u32) -> Result<Vec<CheckRow>, VerifyError> {
+        self.check_rows("ORDER BY r.issued_at DESC, r.rowid DESC LIMIT ?1", &[&(limit as i64)])
+    }
+
+    pub fn check(&self, challenge: &[u8; 32]) -> Result<Option<CheckRow>, VerifyError> {
+        Ok(self.check_rows("WHERE r.challenge = ?1", &[&h(challenge)])?.pop())
+    }
+
+    /// Requirements created by staff, oldest first.
+    pub fn requirements(&self) -> Result<Vec<StoredRequirement>, VerifyError> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn
+            .prepare("SELECT label, tier_json, created_at FROM requirements ORDER BY created_at, action")
+            .map_err(VerifyError::internal)?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)))
+            .map_err(VerifyError::internal)?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (label, json, created_at) = row.map_err(VerifyError::internal)?;
+            let tier: TierConfig = serde_json::from_str(&json).map_err(VerifyError::internal)?;
+            out.push(StoredRequirement { tier, label, created_at: created_at as u64 });
+        }
+        Ok(out)
+    }
+
+    /// Returns false, writing nothing, if a requirement with this action exists.
+    pub fn insert_requirement(&self, req: &StoredRequirement) -> Result<bool, VerifyError> {
+        let json = serde_json::to_string(&req.tier).map_err(VerifyError::internal)?;
+        let n = self
+            .conn
+            .lock()
+            .unwrap()
+            .execute(
+                "INSERT OR IGNORE INTO requirements (action, label, tier_json, created_at) VALUES (?1, ?2, ?3, ?4)",
+                params![req.tier.action, req.label, json, req.created_at as i64],
+            )
+            .map_err(VerifyError::internal)?;
+        Ok(n == 1)
+    }
+
+    pub fn delete_requirement(&self, action: &str) -> Result<bool, VerifyError> {
+        let n = self
+            .conn
+            .lock()
+            .unwrap()
+            .execute("DELETE FROM requirements WHERE action = ?1", params![action])
+            .map_err(VerifyError::internal)?;
+        Ok(n == 1)
     }
 }

@@ -18,9 +18,13 @@ target/release/zkpof-modea-vectors fixture --entries 300 --out-dir web-prover/pu
 node web-prover/dev/run.mjs                 # setup + verifier + mock RPC + bank; Ctrl-C stops all
 cd web-prover && VITE_RPC_URL=http://127.0.0.1:8546 VITE_ALLOWED_ORACLES=31337:0x7da6710443958c24a32c9716c5258ea84f9c9349 npm run dev     # prover page (vite is pinned to 5183)
 ```
-Open http://127.0.0.1:5184/?dev=1 and press "Prove you qualify for the Gold tier". `?dev=1` makes the bank pass the
+Open http://127.0.0.1:5184/?dev=1 and press "Prove you qualify". `?dev=1` makes the bank pass the
 fixture's development key to the prover (`?devkey=`): development only. Flags for `run.mjs`: `--fresh` (new database),
 `--wrong-root`, `--revoked`, `--wrong-chain` (mock RPC misbehaves), `--fixture <dir>`.
+
+`run.mjs` also gives the verifier a staff token (a fresh one per run unless `ZKPOF_MODEA_STAFF_TOKEN` is set) and prints it:
+the bank staff console in `web/` signs in with it (see `docs/BANK_CONSOLE.md`). The bank server proxies only `/v1/*`, so the
+staff routes are not reachable through port 5184.
 
 Headless check, no browser: `node web-prover/dev/roundtrip.mjs` (add `--wrong-root` to check the native prover refuses).
 Setup alone: `node web-prover/dev/setup.mjs [--fresh]` (writes `dev/.run/`, which is gitignored).

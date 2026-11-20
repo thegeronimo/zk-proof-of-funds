@@ -26,6 +26,14 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (p) => p.replace(/^\/api/, ""),
       },
+      // The bank console reaches the Mode A verifier's staff routes through
+      // here, so the verifier needs no cross-origin rules. Only /staff/ is
+      // forwarded: the customer routes trust a header and must not be
+      // reachable from a browser.
+      "/bank-api/staff": {
+        target: process.env.BANK_VERIFIER_URL ?? "http://127.0.0.1:8787",
+        rewrite: (p) => p.replace(/^\/bank-api/, ""),
+      },
     },
   },
 });

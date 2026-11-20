@@ -3,6 +3,7 @@
 // Usage: node web-prover/dev/run.mjs [--fixture <dir>] [--fresh] [--wrong-root|--revoked|--wrong-chain]
 // Does NOT start the prover's vite server; the command is printed.
 import path from "node:path";
+import { randomBytes } from "node:crypto";
 import { setup } from "./setup.mjs";
 import {
   DEV_DIR, PORTS, BIN, startChild, waitForPort, stopAll, installSignalHandlers, requireBinaries, fixtureDirFromArgs,
@@ -18,10 +19,13 @@ installSignalHandlers();
 const { configFile } = setup({ fixtureDir, fresh: args.includes("--fresh") });
 const modeArgs = args.filter((a) => ["--wrong-root", "--revoked", "--wrong-chain"].includes(a));
 const fix = ["--fixture", fixtureDir];
+// The verifier mounts its staff routes (for the bank console in web/) only
+// when it has a staff token. A fresh one per run unless the caller sets it.
+const staffToken = process.env.ZKPOF_MODEA_STAFF_TOKEN || randomBytes(24).toString("hex");
 
 try {
   const rpc = startChild("rpc", process.execPath, [path.join(DEV_DIR, "mock-rpc.mjs"), ...fix, ...modeArgs]);
-  const verifier = startChild("verifier", BIN.verifier, [configFile]);
+  const verifier = startChild("verifier", BIN.verifier, [configFile], { env: { ...process.env, ZKPOF_MODEA_STAFF_TOKEN: staffToken } });
   const bank = startChild("bank", process.execPath, [path.join(DEV_DIR, "bank.mjs"), ...fix]);
   await waitForPort(PORTS.rpc, "mock RPC", 15000, rpc);
   await waitForPort(PORTS.verifier, "verifier", 30000, verifier);
@@ -47,6 +51,10 @@ Harness is up.
 Start the prover dev server in another terminal (cd web-prover):
   VITE_RPC_URL=http://127.0.0.1:${PORTS.rpc} VITE_ALLOWED_ORACLES=${allowedOracles} npm run dev
   (vite is pinned to port ${PORTS.prover}; without both variables the page refuses to let a wallet connect)
-Then open http://127.0.0.1:${PORTS.bank}/?dev=1 and press the Gold tier button.
+Then open http://127.0.0.1:${PORTS.bank}/?dev=1 and press "Prove you qualify".
+
+Bank staff console (cd web):
+  VITE_ENABLE_BANK_CONSOLE=1 npm run dev        then open /console/bank
+  Staff token for this run: ${staffToken}
 Ctrl-C stops everything.
 `);

@@ -11,6 +11,8 @@ interface ImportMetaEnv {
   readonly VITE_ENABLE_OPERATOR_CONSOLE?: string;
   readonly VITE_ENABLE_POLICY_CONSOLE?: string;
   readonly VITE_DEV_WALLET?: string;
+  readonly VITE_ENABLE_BANK_CONSOLE?: string;
+  readonly VITE_BANK_VERIFIER_URL?: string;
 }
 
 interface ImportMeta {

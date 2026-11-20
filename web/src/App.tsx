@@ -6,6 +6,7 @@ import ProofViewer from "./components/ProofViewer";
 import OperatorPanel from "./components/OperatorPanel";
 import MonitoredMode from "./components/MonitoredMode";
 import PolicyConsole, { CONSOLE_ROOT } from "./console/PolicyConsole";
+import BankConsole, { BANK_ROOT } from "./bank/BankConsole";
 import { usePolicySelection } from "./hooks/usePolicySelection";
 import { findPolicy } from "./config/policies";
 
@@ -40,6 +41,13 @@ const OPERATOR_CONSOLE_ENABLED =
  * the main app's layout.
  */
 const POLICY_CONSOLE_ENABLED = import.meta.env.VITE_ENABLE_POLICY_CONSOLE === "1";
+
+/**
+ * The bank console, where a relying party's staff set what customers must
+ * prove and see the result of each proof. Same treatment again: own route,
+ * opt-in build flag, never in NAV, own shell.
+ */
+const BANK_CONSOLE_ENABLED = import.meta.env.VITE_ENABLE_BANK_CONSOLE === "1";
 
 function NavLink({ to, children }: { to: string; children: React.ReactNode }) {
   const { pathname } = useLocation();
@@ -80,6 +88,13 @@ export default function App() {
     return (
       <Routes>
         <Route path={`${CONSOLE_ROOT}/*`} element={<PolicyConsole />} />
+      </Routes>
+    );
+  }
+  if (BANK_CONSOLE_ENABLED && (pathname === BANK_ROOT || pathname.startsWith(`${BANK_ROOT}/`))) {
+    return (
+      <Routes>
+        <Route path={`${BANK_ROOT}/*`} element={<BankConsole />} />
       </Routes>
     );
   }

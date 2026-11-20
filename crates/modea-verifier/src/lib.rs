@@ -13,6 +13,7 @@ pub mod error;
 pub mod http;
 pub mod roots;
 pub mod service;
+pub mod staff;
 pub mod store;
 
 pub use config::{
@@ -23,4 +24,5 @@ pub use error::VerifyError;
 pub use http::{router, AppState, Authenticator, DemoHeaderAuthenticator};
 pub use roots::{RootRecord, RootSource, StaticRootSource, StaticRoots};
 pub use service::{account_field, Clock, GrantView, IssuedRequest, Submission, SystemClock, Verifier};
-pub use store::{Grant, Store, StoredRequest};
+pub use staff::{staff_router, NewRequirement, STAFF_TOKEN_ENV};
+pub use store::{Attempt, CheckRow, Grant, Store, StoredRequest, StoredRequirement};

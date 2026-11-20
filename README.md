@@ -130,5 +130,6 @@ Running the agent, contracts and front end locally is covered step by step in
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | You want sizes, proving cost, and how each step scales |
 | [USER_GUIDE.md](USER_GUIDE.md) | You are running, operating, or integrating the system |
 | [docs/POLICY_CONSOLE.md](docs/POLICY_CONSOLE.md) | You create or manage policies as the registry owner |
+| [docs/BANK_CONSOLE.md](docs/BANK_CONSOLE.md) | You are a bank or other relying party: what customers must prove, and what came of each proof |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | You need the V1 monitored model |
 | [EXECUTION_PLAN.md](EXECUTION_PLAN.md) | You want phase-by-phase history and the roadmap |

@@ -4,7 +4,7 @@ Short, honest answer to "what works, what doesn't, what's next". Detail lives
 in [EXECUTION_PLAN.md](EXECUTION_PLAN.md); this page exists so nobody has to
 read 1,500 lines to find out whether something is safe to rely on.
 
-**Last updated**: 2026-11-19 (Mode A desktop flow added; everything else as of 2026-07-27, end of Phase 16).
+**Last updated**: 2026-11-20 (bank console added; Mode A desktop flow added 2026-11-19; everything else as of 2026-07-27, end of Phase 16).
 
 ---
 
@@ -100,6 +100,21 @@ Added 2026-11-19. A prototype, not a product. Plan and findings:
 | Automated in-browser test of the flow | ❌ **None** | The flow is covered by state-machine unit tests and one manual run |
 | Protection against a relayed request | ❌ **Not possible in Mode A** | A genuine customer can get someone else to prove a request for the first customer's account. See the spike document |
 | Who hosts the page, whose RPC endpoint, which oracles are trusted | ❌ **Open** | The page fails closed without a configured RPC endpoint and oracle allowlist |
+
+### Bank console (`web/src/bank/`)
+
+Added 2026-11-20. Staff screens for a relying party, on staff routes added to
+the Mode A verifier. Details: [docs/BANK_CONSOLE.md](docs/BANK_CONSOLE.md).
+
+| Claim | Status | How it is established |
+|---|---|---|
+| Staff routes refuse without the token and are absent from the customer router | ✅ Verified | `cargo test --release -p zk-pof-modea-verifier` |
+| Refusals and grants are logged with no proof material | ✅ Verified | Same suite; the test searches the database file for proof bytes |
+| A requirement added by staff issues and grants like a configured one | ✅ Verified | Same suite, with a real proof |
+| Full loop with the screens: customer asked → waiting → proof → confirmed, and a refused proof | ✅ Done once, by hand | Chromium, local harness, development key as the wallet |
+| Automated test of the screens | ❌ **None** | |
+| Staff sign-in | ❌ **Stand-in** | One shared token |
+| Verifier reads lists from the chain | ❌ **NOT done** | Still the static file; the console shows what the file says |
 
 ### Why the EVM leg is outstanding
 

@@ -718,3 +718,244 @@ async fn standalone_prover_round_trip_over_http() {
     assert_ne!(s, StatusCode::OK, "{v}");
     assert_eq!(v["error"]["code"].as_str(), Some("statement_not_approved"), "{v}");
 }
+
+// ─── Staff API ───────────────────────────────────────────────────────────────
+
+const STAFF_TOKEN: &str = "test-staff-token-0123456789abcdef";
+
+async fn staff_call(
+    app: &axum::Router,
+    method: &str,
+    uri: &str,
+    token: Option<&str>,
+    body: Option<serde_json::Value>,
+) -> (axum::http::StatusCode, serde_json::Value) {
+    use tower::ServiceExt;
+    let mut b = axum::http::Request::builder().method(method).uri(uri);
+    if let Some(t) = token {
+        b = b.header("authorization", format!("Bearer {t}"));
+    }
+    let req = match body {
+        Some(v) => b
+            .header("content-type", "application/json")
+            .body(axum::body::Body::from(v.to_string()))
+            .unwrap(),
+        None => b.body(axum::body::Body::empty()).unwrap(),
+    };
+    let resp = app.clone().oneshot(req).await.unwrap();
+    let status = resp.status();
+    let bytes = axum::body::to_bytes(resp.into_body(), 1 << 20).await.unwrap();
+    (status, serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null))
+}
+
+fn hx(b: &[u8]) -> String {
+    format!("0x{}", hex::encode(b))
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn staff_routes_need_the_token_and_are_absent_from_the_customer_router() {
+    use axum::http::StatusCode;
+    let e = env();
+    let customer = router(AppState { verifier: e.verifier.clone(), auth: Arc::new(DemoHeaderAuthenticator) });
+    let paths = ["/staff/v1/overview", "/staff/v1/policies", "/staff/v1/requirements", "/staff/v1/checks"];
+
+    // Without `staff_router` merged in, the paths do not exist, with or
+    // without a token and whatever account header is sent.
+    for p in paths {
+        let (s, _) = staff_call(&customer, "GET", p, Some(STAFF_TOKEN), None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "{p}");
+        let (s, _) = call(&customer, "GET", p, Some(ALICE), None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "{p}");
+    }
+
+    let app = customer.merge(zk_pof_modea_verifier::staff_router(e.verifier.clone(), STAFF_TOKEN));
+    for p in paths {
+        for token in [None, Some("wrong"), Some(""), Some(&STAFF_TOKEN[..STAFF_TOKEN.len() - 1])] {
+            let (s, v) = staff_call(&app, "GET", p, token, None).await;
+            assert_eq!((s, v["error"]["code"].as_str()), (StatusCode::UNAUTHORIZED, Some("unauthenticated")), "{p}");
+        }
+        // A customer's account header is not staff authentication.
+        let (s, _) = call(&app, "GET", p, Some(ALICE), None).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED, "{p}");
+        let (s, v) = staff_call(&app, "GET", p, Some(STAFF_TOKEN), None).await;
+        assert_eq!(s, StatusCode::OK, "{p}: {v}");
+    }
+    for (method, p) in [("POST", "/staff/v1/requirements"), ("DELETE", "/staff/v1/requirements/x")] {
+        let (s, _) = staff_call(&app, method, p, None, Some(serde_json::json!({}))).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED, "{method} {p}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn refusals_and_grants_are_logged_without_any_proof_material() {
+    use axum::http::StatusCode;
+    let e = env();
+    let app = zk_pof_modea_verifier::staff_router(e.verifier.clone(), STAFF_TOKEN);
+
+    let waiting = e.issue(BOB);
+    let req = e.issue(ALICE);
+    let proof = e.prove(&req, &WALLET);
+
+    // A refusal: right length, wrong bytes.
+    let mut wrong = proof.clone();
+    wrong[100] ^= 1;
+    assert_eq!(code(e.submit(ALICE, &req, &wrong)), "proof_invalid");
+    let (_, v) = staff_call(&app, "GET", &format!("/staff/v1/checks/{}", hx(&req.challenge)), Some(STAFF_TOKEN), None).await;
+    assert_eq!(v["check"]["status"], "refused", "{v}");
+    assert_eq!(v["check"]["lastOutcome"], "proof_invalid");
+    assert_eq!(v["check"]["attempts"], 1);
+    assert_eq!(v["check"]["grant"], serde_json::Value::Null);
+
+    // Then the real proof, then a replay.
+    e.submit(ALICE, &req, &proof).expect("grant");
+    assert_eq!(code(e.submit(ALICE, &req, &proof)), "challenge_used");
+    // Someone else submitting it is logged against the challenge too.
+    assert_eq!(code(e.submit(BOB, &req, &proof)), "challenge_wrong_account");
+
+    let (s, v) = staff_call(&app, "GET", &format!("/staff/v1/checks/{}", hx(&req.challenge)), Some(STAFF_TOKEN), None).await;
+    assert_eq!(s, StatusCode::OK);
+    // A grant is not undone by later refused submissions.
+    assert_eq!(v["check"]["status"], "confirmed", "{v}");
+    assert_eq!(v["check"]["accountRef"], hx(&account_field(ALICE)));
+    let outcomes: Vec<&str> = v["attempts"].as_array().unwrap().iter().map(|a| a["outcome"].as_str().unwrap()).collect();
+    assert_eq!(outcomes, ["proof_invalid", "granted", "challenge_used", "challenge_wrong_account"]);
+    assert_eq!(v["requirement"]["action"], GOLD);
+    assert_eq!(v["listNow"]["epoch"], EPOCH);
+
+    let (_, list) = staff_call(&app, "GET", "/staff/v1/checks", Some(STAFF_TOKEN), None).await;
+    let checks = list["checks"].as_array().unwrap();
+    assert_eq!(checks.len(), 2);
+    let status_of = |r: &ProofRequest| {
+        checks.iter().find(|c| c["challenge"] == hx(&r.challenge)).unwrap()["status"].as_str().unwrap().to_string()
+    };
+    assert_eq!(status_of(&req), "confirmed");
+    assert_eq!(status_of(&waiting), "waiting");
+    e.clock.0.store(T0 + REQUEST_TTL + 1, Ordering::SeqCst);
+    let (_, list) = staff_call(&app, "GET", "/staff/v1/checks", Some(STAFF_TOKEN), None).await;
+    let late = list["checks"].as_array().unwrap().iter().find(|c| c["challenge"] == hx(&waiting.challenge)).unwrap().clone();
+    assert_eq!(late["status"], "expired");
+
+    let (_, reqs) = staff_call(&app, "GET", "/staff/v1/requirements", Some(STAFF_TOKEN), None).await;
+    let gold = reqs["requirements"].as_array().unwrap().iter().find(|r| r["action"] == GOLD).unwrap().clone();
+    assert_eq!(gold["counts"], serde_json::json!({ "issued": 2, "confirmed": 1, "refused": 0 }));
+    assert_eq!(gold["source"], "config");
+
+    // The log table has exactly these columns, and nothing the staff API
+    // returned, and nothing in the database file, contains proof bytes.
+    let cols: Vec<String> = e
+        .sql()
+        .prepare("SELECT name FROM pragma_table_info('attempts')")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(cols, ["id", "challenge", "account", "outcome", "at"]);
+    let _ = e.sql().query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+    let file = std::fs::read(&e.db).unwrap();
+    for needle in [&proof[..24], hex::encode(&proof[..24]).as_bytes(), &wrong[90..114], hex::encode(&wrong[90..114]).as_bytes()] {
+        assert!(!file.windows(needle.len()).any(|w| w == needle), "proof bytes found in the database file");
+    }
+    let said = format!("{v}{list}{reqs}");
+    assert!(!said.contains(&hex::encode(&proof[..16])));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn staff_can_add_a_requirement_that_then_works_and_remove_it_again() {
+    use axum::http::StatusCode;
+    use serde_json::json;
+    let e = env();
+    let app = zk_pof_modea_verifier::staff_router(e.verifier.clone(), STAFF_TOKEN);
+    const ACTION: &str = "loan:pre-approval";
+    let body = |edit: &dyn Fn(&mut serde_json::Value)| {
+        let mut v = json!({
+            "action": ACTION,
+            "label": "Loan pre-approval",
+            "policyId": hx(&POLICY),
+            "policyConfigHash": hx(&CONFIG_HASH),
+            "minStreak": 2,
+            "minProvenance": "balances_proven",
+            "grantTtlSecs": 3600,
+        });
+        edit(&mut v);
+        v
+    };
+    let post = |v: serde_json::Value| {
+        let app = app.clone();
+        async move { staff_call(&app, "POST", "/staff/v1/requirements", Some(STAFF_TOKEN), Some(v)).await }
+    };
+
+    // The policies offered are the ones the root source can see.
+    let (_, v) = staff_call(&app, "GET", "/staff/v1/policies", Some(STAFF_TOKEN), None).await;
+    assert_eq!(v["policies"].as_array().unwrap().len(), 1);
+    assert_eq!(v["policies"][0]["policyId"], hx(&POLICY));
+    assert_eq!(v["policies"][0]["policyConfigHash"], hx(&CONFIG_HASH));
+
+    // Refused: a fingerprint that is not the published list's, a policy with
+    // no list, an action the config file already defines, and bad fields.
+    let (s, v) = post(body(&|v| v["policyConfigHash"] = json!(hx(&[0x45; 32])))).await;
+    assert_eq!((s, v["error"]["code"].as_str()), (StatusCode::UNPROCESSABLE_ENTITY, Some("policy_config_mismatch")));
+    let (_, v) = post(body(&|v| v["policyId"] = json!(hx(&[0x99; 32])))).await;
+    assert_eq!(v["error"]["code"], "root_not_found");
+    for edit in [
+        (&|v: &mut serde_json::Value| v["action"] = json!(GOLD)) as &dyn Fn(&mut serde_json::Value),
+        &|v| v["action"] = json!("has space"),
+        &|v| v["action"] = json!(""),
+        &|v| v["label"] = json!("  "),
+        &|v| v["minStreak"] = json!(0),
+        &|v| v["grantTtlSecs"] = json!(0),
+        &|v| v["minProvenance"] = json!("nonsense"),
+        &|v| v["extra"] = json!(1),
+    ] {
+        let (s, v) = post(body(edit)).await;
+        assert_eq!((s, v["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("bad_request")), "{v}");
+    }
+    assert_eq!(code(e.verifier.issue_request(ALICE, ACTION)), "unknown_action");
+
+    let (s, v) = post(body(&|_| {})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, _) = post(body(&|_| {})).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "a second one with the same action");
+
+    // It issues and grants like a configured tier, under its own terms.
+    let req = e.verifier.issue_request(ALICE, ACTION).expect("issue").request;
+    assert_eq!((req.min_streak, req.action.as_str()), (2, ACTION));
+    let proof = e.prove(&req, &WALLET);
+    let grant = e.submit(ALICE, &req, &proof).expect("grant");
+    assert_eq!((grant.action.as_str(), grant.expires_at), (ACTION, T0 + 3600));
+
+    let (_, v) = staff_call(&app, "GET", "/staff/v1/requirements", Some(STAFF_TOKEN), None).await;
+    let mine = v["requirements"].as_array().unwrap().iter().find(|r| r["action"] == ACTION).unwrap().clone();
+    assert_eq!((mine["source"].as_str(), mine["label"].as_str()), (Some("staff"), Some("Loan pre-approval")));
+    assert_eq!(mine["list"]["problem"], serde_json::Value::Null);
+    assert_eq!(mine["counts"]["confirmed"], 1);
+
+    // It survives a restart of the service on the same database.
+    let again = Verifier::new(base_config(&e.db), e.tc.clone(), e.roots.clone(), Store::open(&e.db).unwrap(), e.clock.clone()).unwrap();
+    again.issue_request(BOB, ACTION).expect("issue after restart");
+
+    // Its list state follows the root: a revoked list is reported.
+    assert!(e.roots.update(&POLICY, EPOCH, |r| r.revoked = true));
+    let (_, v) = staff_call(&app, "GET", "/staff/v1/requirements", Some(STAFF_TOKEN), None).await;
+    for r in v["requirements"].as_array().unwrap() {
+        assert_eq!(r["list"]["problem"], "root_revoked");
+    }
+    assert!(e.roots.update(&POLICY, EPOCH, |r| r.revoked = false));
+
+    // A configured tier cannot be removed here; a staff one can, once.
+    let (s, _) = staff_call(&app, "DELETE", &format!("/staff/v1/requirements/{GOLD}"), Some(STAFF_TOKEN), None).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    e.issue(ALICE);
+    let outstanding = e.verifier.issue_request(ALICE, ACTION).unwrap().request;
+    let outstanding_proof = e.prove(&outstanding, &WALLET);
+    let (s, _) = staff_call(&app, "DELETE", &format!("/staff/v1/requirements/{ACTION}"), Some(STAFF_TOKEN), None).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _) = staff_call(&app, "DELETE", &format!("/staff/v1/requirements/{ACTION}"), Some(STAFF_TOKEN), None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    assert_eq!(code(e.verifier.issue_request(ALICE, ACTION)), "unknown_action");
+    // A request issued before the removal can no longer be completed, and
+    // the grant already given is kept.
+    assert_eq!(code(e.submit(ALICE, &outstanding, &outstanding_proof)), "unknown_action");
+    assert!(!e.used(&outstanding));
+    assert_eq!(e.verifier.grants(ALICE).unwrap().len(), 1);
+}

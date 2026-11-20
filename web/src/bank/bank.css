@@ -1,0 +1,50 @@
+/* Bank console. Adds to console.css; values follow the "Bank proof-of-funds interface" design. */
+
+.bk-tabs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.bk-tab { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 8px; font-size: 15px; font-weight: 500; text-decoration: none; }
+.pc .bk-tab { color: #36443f; }
+.pc .bk-tab:hover { background: #f3f5f4; color: #13201c; }
+.pc .bk-tab.on { background: #e3f0ec; color: #0b4a3e; font-weight: 600; }
+
+.pc-chip.bk-confirmed { background: #0e5a4b; color: #fff; }
+.pc-chip.bk-refused { background: #f4e3df; color: #7a2a1c; }
+.pc-chip.bk-waiting { background: #fff; border: 1px solid #6b7a75; color: #36443f; }
+.pc-chip.bk-expired { background: #e9edeb; color: #36443f; }
+.pc-chip.bk-ready { background: #e3f0ec; color: #0b4a3e; }
+.pc-chip.bk-blocked { background: #fcebc5; color: #5a3a00; }
+
+.bk-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; overflow-wrap: anywhere; }
+
+/* Requirement cards */
+.bk-req { background: #fff; border: 1px solid #d9dfdc; border-radius: 12px; }
+.bk-req-top { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; padding: 22px 24px; }
+.bk-req details { border-top: 1px solid #e4e9e7; padding: 0 24px; }
+.bk-req summary { min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: #0e5a4b; cursor: pointer; }
+.bk-req-body { display: flex; flex-direction: column; gap: 16px; padding: 4px 0 22px; }
+
+/* Rows that open a check */
+.pc-table tr.bk-rowlink td { padding: 0; }
+.bk-rowlink a { display: block; padding: 14px 16px 14px 0; text-decoration: none; }
+.pc .bk-rowlink a, .pc .bk-rowlink a:hover { color: #13201c; }
+.pc-table tr.bk-rowlink:hover td { background: #f7f9f8; }
+.bk-filter { display: flex; flex-wrap: wrap; gap: 8px; }
+.bk-filter button { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #6b7a75; background: #fff; font: inherit; font-size: 14px; font-weight: 500; color: #36443f; cursor: pointer; }
+.bk-filter button[aria-pressed="true"] { background: #13201c; border-color: #13201c; color: #fff; }
+
+/* Verification stages */
+.bk-stages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.bk-stages li { display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; border-top: 1px solid #e4e9e7; }
+.bk-stages li:first-child { border-top: 0; padding-top: 0; }
+.bk-mark { flex: none; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; }
+.bk-mark.passed { background: #e3f0ec; color: #0b4a3e; }
+.bk-mark.failed { background: #7a2a1c; color: #fff; }
+.bk-mark.not-reached, .bk-mark.unknown { background: #e9edeb; color: #4f5e59; }
+.bk-stage-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bk-stage-t strong { font-size: 15px; font-weight: 600; }
+.bk-stage-t span { font-size: 14px; line-height: 1.5; color: #4f5e59; }
+.bk-stage-t .bk-why { color: #7a2a1c; font-weight: 500; }
+
+.bk-limits { margin: 0; padding: 0 0 0 18px; list-style: disc; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5; color: #36443f; }
+
+.bk-pre { margin: 0; padding: 14px 16px; background: #13201c; color: #f3f5f4; border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.55; overflow-x: auto; white-space: pre; }
+.bk-select { min-height: 48px; padding: 0 12px; border: 1px solid #6b7a75; border-radius: 8px; background: #fff; font: inherit; color: #13201c; max-width: 100%; }

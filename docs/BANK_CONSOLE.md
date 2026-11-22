@@ -103,9 +103,11 @@ the verifier.
   not to a screen.
 - **The policy picker lists what the verifier can see**, not the registry. A
   policy with no list the verifier can read cannot be used, so it is not
-  offered. What a policy means (asset, amount) is shown only when
-  `config/policies.json` describes it; otherwise the screen says to ask the
-  registry owner.
+  offered. What a policy means (asset, amount) is shown when
+  `config/policies.json` describes it, or when the list source states the
+  policy itself (a publisher-signed log does, see
+  [SIGNED_LISTS.md](SIGNED_LISTS.md)); otherwise the screen says to ask
+  whoever publishes the policy.
 - **"What was checked" lists the verifier's own six stages**, in the order it
   runs them, from its README. A refusal is placed at the stage its code
   belongs to. Stages after a failure show as not reached, because the

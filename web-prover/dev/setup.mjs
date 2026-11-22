@@ -1,15 +1,49 @@
 #!/usr/bin/env node
 // Writes dev/.run/{verifier-config.json,roots.json} consistent with a fixture.
-// Usage: node web-prover/dev/setup.mjs [--fixture <dir>] [--fresh]
-//   --fresh  also deletes the verifier's sqlite database (new challenges/grants).
+// Usage: node web-prover/dev/setup.mjs [--fixture <dir>] [--fresh] [--signed]
+//   --fresh   also deletes the verifier's sqlite database (new challenges/grants).
+//   --signed  no contract: makes a publisher key, signs a policy and the fixture's
+//             list into a log with zkpof-publish, and points the verifier at the log.
 import { mkdirSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import {
   RUN_DIR, PORTS, RELYING_PARTY, ACTION, POLICY_CONFIG_HASH, HEAD_BLOCK, VALID_UNTIL,
+  BIN, PUBLISHER_KEY_FILE, LIST_LOG_FILE, SIGNED_STATE_FILE,
   readFixture, fixtureDirFromArgs, isMain,
 } from "./common.mjs";
 
-export function setup({ fixtureDir, fresh = false } = {}) {
+/** A fresh publisher key and a log holding one policy and the fixture's list. */
+function publishSigned(fx) {
+  const r = fx.request;
+  const pub = (...args) => execFileSync(BIN.publish, args, { encoding: "utf8" });
+  for (const f of [PUBLISHER_KEY_FILE, LIST_LOG_FILE, SIGNED_STATE_FILE]) if (existsSync(f)) rmSync(f);
+  const publisher = /0x[0-9a-f]{40}/.exec(pub("keygen", "--key-file", PUBLISHER_KEY_FILE))[0];
+  const policyFile = path.join(RUN_DIR, "policy.json");
+  // What the demo policy says. The fixture's list is synthetic, so these
+  // numbers describe nothing real; they exist to be signed and fingerprinted.
+  writeFileSync(policyFile, JSON.stringify({
+    policyId: r.policyId,
+    thresholdWei: "10000000000000000000",
+    tokenAddress: "0x" + "00".repeat(20),
+    chainId: r.chainId,
+    epochLengthBlocks: 7200,
+    maxBlockAge: 256,
+    rootTTLBlocks: 50400,
+    scope: "demo-signed",
+    trustedMode: true,
+    startBlock: 0,
+    version: 1,
+  }, null, 2) + "\n");
+  const signer = ["--log", LIST_LOG_FILE, "--key-file", PUBLISHER_KEY_FILE, "--chain-id", String(r.chainId)];
+  const fingerprint = /fingerprint (0x[0-9a-f]{64})/.exec(pub("policy", ...signer, "--policy-file", policyFile))[1];
+  pub("list", ...signer, "--list-file", fx.snapshotPath, "--valid-for-secs", "86400");
+  const state = { publisher, fingerprint, chainId: r.chainId, policyId: r.policyId, epoch: r.epoch };
+  writeFileSync(SIGNED_STATE_FILE, JSON.stringify(state, null, 2) + "\n");
+  return state;
+}
+
+export function setup({ fixtureDir, fresh = false, signed = false } = {}) {
   const fx = readFixture(fixtureDir);
   const r = fx.request;
   mkdirSync(RUN_DIR, { recursive: true });
@@ -50,13 +84,25 @@ export function setup({ fixtureDir, fresh = false } = {}) {
       grant_ttl_secs: 2592000,
     }],
   };
-  writeFileSync(rootsFile, JSON.stringify(roots, null, 2) + "\n");
+  let signedState = null;
+  if (signed) {
+    signedState = publishSigned(fx);
+    // The source address is the publisher key's; lists are the publisher's word.
+    config.oracle = signedState.publisher;
+    config.list_source = "signed_log";
+    config.log_file = LIST_LOG_FILE;
+    delete config.roots_file;
+    config.tiers[0].policy_config_hash = signedState.fingerprint;
+    config.tiers[0].min_provenance = "operator_asserted";
+  } else {
+    writeFileSync(rootsFile, JSON.stringify(roots, null, 2) + "\n");
+  }
   writeFileSync(configFile, JSON.stringify(config, null, 2) + "\n");
-  return { configFile, rootsFile, sqlite, fixture: fx };
+  return { configFile, rootsFile, sqlite, fixture: fx, signed: signedState };
 }
 
 if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
-  const out = setup({ fixtureDir: fixtureDirFromArgs(args), fresh: args.includes("--fresh") });
-  console.log(`wrote ${out.configFile}\nwrote ${out.rootsFile}`);
+  const out = setup({ fixtureDir: fixtureDirFromArgs(args), fresh: args.includes("--fresh"), signed: args.includes("--signed") });
+  console.log(`wrote ${out.configFile}\nwrote ${out.signed ? LIST_LOG_FILE : out.rootsFile}`);
 }

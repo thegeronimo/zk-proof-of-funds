@@ -8,4 +8,5 @@
 //! unchanged.
 
 pub mod mode_a;
+pub mod signed_log;
 pub mod snapshot;

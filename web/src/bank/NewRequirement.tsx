@@ -41,7 +41,7 @@ export default function NewRequirement() {
   if (policies.error) return <ErrorCard error={policies.error} retry={() => void policies.refetch()} />;
   if (!overview.data || !policies.data || !existing.data) return <Loading what="policies" />;
 
-  const { chainId, headBlock } = overview.data;
+  const { chainId, headBlock, listClock } = overview.data;
   const list = policies.data.policies;
   const taken = existing.data.requirements.map((r) => r.action);
   const chosen = list.find((p) => p.policyId === draft.policyId) ?? null;
@@ -139,8 +139,7 @@ export default function NewRequirement() {
               <div className="pc-banner warn" role="status">
                 <span>
                   The verifier cannot see a published list for any policy, so there is nothing to choose from. A policy
-                  appears here once its publisher has published a list on the chain and list contract the verifier is
-                  set to trust.
+                  appears here once its publisher has published a list at the source the verifier is set to trust.
                 </span>
               </div>
             ) : (
@@ -148,7 +147,7 @@ export default function NewRequirement() {
                 <legend className="pc-label">Policies with a published list</legend>
                 <div className="pc-choices" style={{ flexDirection: "column" }}>
                   {list.map((p) => {
-                    const words = policyWords(p.policyId);
+                    const words = policyWords(p.policyId, p.policy);
                     const on = p.policyId === draft.policyId;
                     return (
                       <label key={p.policyId} className={`pc-choice${on ? " on" : ""}`} style={{ flex: "none" }}>
@@ -157,11 +156,11 @@ export default function NewRequirement() {
                           <span className="pc-choice-title">{words ?? `Policy ${shortHex(p.policyId)}`}</span>
                           <span className="pc-choice-desc">
                             Latest list: check {groupDigits(p.epoch)}, {evidenceShort(p.provenance)},{" "}
-                            {p.revoked ? "withdrawn" : listLife(p, headBlock, chainId)}.
+                            {p.revoked ? "withdrawn" : listLife(p, headBlock, chainId, listClock)}.
                           </span>
                           {!words && (
                             <span className="pc-choice-desc">
-                              This build has no description for this policy. Ask the registry owner what it requires
+                              This build has no description for this policy. Ask whoever publishes the policy what it requires
                               before relying on it.
                             </span>
                           )}
@@ -174,7 +173,7 @@ export default function NewRequirement() {
               </fieldset>
             )}
             <p className="pc-note">
-              You cannot create a policy here. If none of these is the rule you need, ask the registry owner for a new
+              You cannot create a policy here. If none of these is the rule you need, ask whoever publishes policies for a new
               one.
             </p>
           </section>
@@ -280,7 +279,7 @@ export default function NewRequirement() {
               {chosen ? (
                 <>
                   A customer passes <strong>{draft.label.trim() || "this requirement"}</strong> by proving they control
-                  a wallet that {(policyWords(chosen.policyId) ?? "is on this policy's list").replace(/^Holds/, "holds")}
+                  a wallet that {(policyWords(chosen.policyId, chosen.policy) ?? "is on this policy's list").replace(/^Holds/, "holds")}
                   {streak > 1 ? `, at each of the last ${plural(streak, "check")}` : ""}. You then treat them as
                   confirmed for {plural(days, "day")}.
                 </>

@@ -65,7 +65,9 @@ fn base_config(db: &std::path::Path) -> Config {
         oracle: ORACLE,
         sqlite_path: db.to_string_lossy().into_owned(),
         bind: "127.0.0.1:0".into(),
+        list_source: Default::default(),
         roots_file: String::new(),
+        log_file: String::new(),
         request_ttl_secs: REQUEST_TTL,
         tiers: vec![
             TierConfig {

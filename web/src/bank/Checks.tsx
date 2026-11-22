@@ -12,6 +12,7 @@ import {
   plural,
   policyWords,
   shortHex,
+  sourceWord,
   stageStates,
   type Check,
   type CheckStatus,
@@ -298,7 +299,7 @@ export function CheckDetailPage() {
                   </div>
                   <div className="pc-hint">
                     {listNow
-                      ? `Now: ${evidenceShort(listNow.provenance)}, ${listNow.revoked ? "withdrawn" : listLife(listNow, headBlock, request.chainId)}.`
+                      ? `Now: ${evidenceShort(listNow.provenance)}, ${listNow.revoked ? "withdrawn" : listLife(listNow, headBlock, request.chainId, overview.data.listClock)}.`
                       : "The verifier can no longer see this list."}
                   </div>
                 </dd>
@@ -306,7 +307,7 @@ export function CheckDetailPage() {
               <div>
                 <dt>List source</dt>
                 <dd>
-                  Chain {request.chainId}, list contract <Mono>{request.oracle}</Mono>
+                  Chain {request.chainId}, {sourceWord(overview.data)} <Mono>{request.oracle}</Mono>
                 </dd>
               </div>
             </dl>

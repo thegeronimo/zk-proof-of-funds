@@ -1,0 +1,198 @@
+# Signed lists: Mode A without a contract
+
+The smallest version of the bank flow that still works. No contract, no
+transaction, no registry owner. A publisher signs each policy and each list
+into a log; the bank's verifier and the customer's prover page check that
+log instead of reading `PolicyRegistry` and `SolventSetOracle`.
+
+Status: protocol simulation, like the rest of the project. Run end to end by
+hand, once, in one browser, on the local harness.
+
+## Who is involved
+
+| Party | What it does |
+|---|---|
+| Publisher | Holds one key. Signs policies and lists into a log with `zkpof-publish`, and puts the log and each list file somewhere public |
+| Bank | Runs the verifier (`crates/modea-verifier`), set to trust that publisher's key |
+| Customer | Signs the bank's request in their wallet; the prover page (`web-prover/`) makes the proof |
+
+## What is the same as the contract version
+
+- The circuit and its proof. Not one line changed.
+- The proof request. Still schema version 1, same fields, same wallet prompt.
+- The list file (`ZKPOFSS2`).
+- The verifier's checks, in the same order, and its staff routes.
+- The bank console and the customer screens.
+
+The source of a list is named by a chain id and a 20-byte address in both
+versions. With a contract that address is the oracle's; here it is the
+address of the publisher's key. Which of the two an address is comes from
+configuration (the verifier's config file, the prover page's build), never
+from the request or the link.
+
+One consequence: the wallet's signing prompt labels the publisher's address
+`verifyingContract`, because that is the EIP-712 domain field it travels in.
+It is not a contract.
+
+## What you give up
+
+- **Proven balances.** A signed list is the publisher's word. The verifier
+  reports every signed list as `operator_asserted`, so a requirement that
+  asks for `balances_proven` cannot be met by one.
+- **Proof that everyone sees the same log.** A publisher can sign two
+  histories and show one to each reader. Nothing here catches that. The
+  customer's prover page checks the publisher's signature, not that the bank
+  was shown the same log.
+- **So, the customer's privacy against a publisher working with the bank.**
+  A publisher who cooperates with the bank, or a bank that is its own
+  publisher, can sign a list with one wallet on it and serve it to one
+  customer. The proof then names that wallet, and nobody else can see it
+  happened. With a contract the list is public and the same for everyone;
+  here that protection rests on trusting the publisher.
+- **Completeness.** Nobody can tell who was left off a list. (True of the
+  contract version too, below `range_scan_proven`.)
+
+What is kept without a chain: a policy is defined once and cannot be
+redefined, each list carries its policy's fingerprint, history cannot be
+edited without breaking every later entry, and a withdrawal is seen on the
+next proof.
+
+## The log
+
+One JSON object per line. Defined in
+[`crates/modea-core/src/signed_log.rs`](../crates/modea-core/src/signed_log.rs);
+the browser mirror is `web-prover/src/core/signedlog.ts`. The two are tested
+against one committed vector (`crates/modea-core/testdata/`).
+
+Every entry has `seq`, `prev` (the digest of the entry before), `signedAt`,
+`policyId` and a 65-byte `signature` over the entry's EIP-712 digest. The
+domain is `{ name: "ZK Proof of Funds List Log", version: "1", chainId }`: a
+different name from the proof request's, so a log signature cannot pass as a
+request signature.
+
+| `kind` | Extra fields | Stands in for |
+|---|---|---|
+| `policy` | `policy`: the fields of `PolicyRegistry.Policy`, minus `operator` and `active` | `createPolicy`, plus the freeze |
+| `list` | `epoch`, `root`, `policyConfigHash`, `memberCount`, `blockNumber`, `validUntil` | `publishRoot` |
+| `withdraw` | `epoch`, `root` | `revokeRoot` |
+
+Rules, each an error for the whole log:
+
+1. `seq` counts from 0 with no gaps, `prev` links, `signedAt` never goes back.
+2. Every entry is signed by the one publisher key.
+3. A policy is defined once, for the log's chain.
+4. A list names a defined policy and that policy's fingerprint, has a
+   non-zero root, and a higher `epoch` than the policy's last list.
+5. A withdrawal names a published list by policy, epoch and root, once.
+
+Two differences from the contract's records:
+
+- **`validUntil` is unix seconds**, not a block number. There is no chain
+  head to compare with. The staff API reports `listClock: "unix"` and the
+  bank console shows time.
+- **The fingerprint is `PolicyRegistry.configHashOf`** over the policy
+  fields. It is not the value an on-chain list entry carries, which also
+  covers oracle-side settings. A requirement pinned for one version does not
+  carry over to the other.
+
+## The interface left open
+
+`ListLog` in `signed_log.rs` is where a real log service goes:
+
+```rust
+pub trait ListLog: Send + Sync {
+    fn read(&self) -> Result<Vec<Entry>>;
+}
+```
+
+The only implementation is `FileListLog`, a file. A transparency log with
+signed checkpoints would implement the same trait; the rules above and
+everything built on them only need the entries in order. Putting the bank's
+checkpoint into the request, so the customer's page checks the same view,
+would be a change to the request format and is not built.
+
+## Publisher tool
+
+```bash
+cargo build --release -p zk-pof-modea-publisher
+```
+
+`target/release/zkpof-publish` with no arguments prints the commands:
+
+| Command | What it does |
+|---|---|
+| `keygen` | Makes the publisher key; prints its address. Refuses to overwrite |
+| `policy` | Signs a policy (a JSON file) into the log; prints its fingerprint |
+| `build-list` | Reads each candidate's balance over JSON-RPC at a block, keeps those at or above the minimum, works out streaks from the previous list, writes a list file. Signs nothing |
+| `list` | Signs a list file's root into the log, valid for a number of seconds |
+| `withdraw` | Signs a withdrawal |
+| `show` | Checks a log and prints what it says |
+
+`build-list` only looks at the candidates it is given, and trusts the RPC
+endpoint for the balances. It has been tested against a stand-in server, not
+against a real chain.
+
+## Bank: pointing the verifier at a log
+
+In the verifier's config file:
+
+```json
+{
+  "chain_id": 1,
+  "oracle": "0x<publisher address>",
+  "list_source": "signed_log",
+  "log_file": "/path/to/list-log.jsonl"
+}
+```
+
+The verifier re-reads and re-checks the whole log on every request and every
+proof, and refuses to start on a log that does not verify. If a later reading
+no longer contains what it read before, it refuses everything (`internal`)
+for as long as that stays true. That memory is not kept across a restart: a
+log cut short while the verifier is down is accepted when it comes back.
+
+## Prover page
+
+```bash
+VITE_ALLOWED_PUBLISHERS=<chainId>:<0x publisher address>=<log URL> npm run dev
+```
+
+The page fetches the log from that URL, checks every entry against that
+address, and only then compares the list. An address listed as both a
+contract (`VITE_ALLOWED_ORACLES`) and a publisher is trusted as neither. No
+RPC endpoint is needed for a signed source.
+
+## Trying it locally
+
+Needs the pinned `nargo` and Barretenberg.
+
+```bash
+cargo build --release -p zk-pof-modea-verifier -p zk-pof-modea-publisher
+```
+
+```bash
+node web-prover/dev/run.mjs --signed --fresh
+```
+
+That makes a publisher key, signs a policy and the fixture's list, starts the
+verifier and the demo bank, and prints the command for the prover page and
+one to withdraw the list while it runs.
+
+## Not done
+
+- **No real log service.** A file, served by the demo bank. Split views are
+  not detected.
+- **The verifier's memory of the log is per process.**
+- **The whole log is re-checked on every read**, several times per request.
+  Fine for a short log; a long one needs a cache.
+- **No screen for the publisher.** Policies are signed with the command-line
+  tool; the policy console still writes to the registry contract only.
+- **The desktop prover (`zkpof-prove`) cannot check a signed log.** Only the
+  browser prover can.
+- **`build-list` has not been run against a real chain.**
+- **No automated browser test** of the signed flow.
+- **The publisher key is a plain file.** No hardware key, no rotation. A new
+  key is a new source address, so every bank and prover build must be
+  reconfigured.
+- Mode A's own limits are unchanged: no uniqueness, and a request can be
+  relayed. See [STATUS.md](../STATUS.md).

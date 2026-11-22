@@ -158,6 +158,13 @@ impl Verifier {
             "oracle": h(&self.cfg.oracle),
             "requestTtlSecs": self.cfg.request_ttl_secs,
             "headBlock": self.roots.head_block().map_err(VerifyError::internal)?,
+            // What `headBlock` and every list's `validUntil` count in:
+            // `block` (a chain) or `unix` (a publisher-signed log, where
+            // `oracle` is the publisher key's address).
+            "listClock": match self.roots.clock() {
+                crate::roots::ListClock::Block => "block",
+                crate::roots::ListClock::UnixTime => "unix",
+            },
             "now": self.clock.now_unix(),
             "statement": {
                 "version": self.identity.statement_version,
@@ -200,7 +207,11 @@ impl Verifier {
         for id in self.roots.policies().map_err(VerifyError::internal)? {
             if let Some(rec) = self.roots.latest(&id).map_err(VerifyError::internal)? {
                 if rec.chain_id == self.cfg.chain_id && rec.oracle == self.cfg.oracle {
-                    list.push(root_json(&rec));
+                    let mut v = root_json(&rec);
+                    // What the policy requires, when the source says (a signed log does).
+                    let doc = self.roots.policy_doc(&id).map_err(VerifyError::internal)?;
+                    v.as_object_mut().expect("root_json is an object").insert("policy".into(), json!(doc));
+                    list.push(v);
                 }
             }
         }

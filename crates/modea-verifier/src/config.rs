@@ -124,6 +124,17 @@ impl ToolchainIdentity {
     }
 }
 
+/// Which kind of list source the binary wires up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ListSource {
+    /// A JSON file standing in for a read of `SolventSetOracle`.
+    #[default]
+    StaticFile,
+    /// A log signed by the publisher (`zk_pof_modea_core::signed_log`).
+    SignedLog,
+}
+
 /// The JSON config file of the binary; the library uses the non-I/O fields.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -137,7 +148,16 @@ pub struct Config {
     pub oracle: [u8; 20],
     pub sqlite_path: String,
     pub bind: String,
+    /// Where lists come from. Default: the static file (contract version).
+    #[serde(default)]
+    pub list_source: ListSource,
+    /// `list_source = static_file`: the roots JSON file.
+    #[serde(default)]
     pub roots_file: String,
+    /// `list_source = signed_log`: the publisher's log file. `oracle` is
+    /// then the address of the publisher's key, not a contract.
+    #[serde(default)]
+    pub log_file: String,
     /// Lifetime of an issued challenge.
     pub request_ttl_secs: u64,
     pub tiers: Vec<TierConfig>,

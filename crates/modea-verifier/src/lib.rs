@@ -17,12 +17,12 @@ pub mod staff;
 pub mod store;
 
 pub use config::{
-    builtin_approved_statements, ApprovedStatement, ApprovedStatements, Config, Provenance, TierConfig,
+    builtin_approved_statements, ApprovedStatement, ApprovedStatements, Config, ListSource, Provenance, TierConfig,
     ToolchainIdentity, PROOF_SYSTEM,
 };
 pub use error::VerifyError;
 pub use http::{router, AppState, Authenticator, DemoHeaderAuthenticator};
-pub use roots::{RootRecord, RootSource, StaticRootSource, StaticRoots};
+pub use roots::{ListClock, RootRecord, RootSource, SignedLogRootSource, StaticRootSource, StaticRoots};
 pub use service::{account_field, Clock, GrantView, IssuedRequest, Submission, SystemClock, Verifier};
 pub use staff::{staff_router, NewRequirement, STAFF_TOKEN_ENV};
 pub use store::{Attempt, CheckRow, Grant, Store, StoredRequest, StoredRequirement};

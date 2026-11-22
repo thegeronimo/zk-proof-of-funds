@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useOverview, useRequirements } from "./api";
-import { duration } from "./bankModel";
+import { duration, signedLists, sourceWord } from "./bankModel";
 import { CopyRow, ErrorCard, Loading, Mono } from "./shell";
 
 /**
@@ -157,7 +157,7 @@ content-type: application/json
               <div>
                 <dt>Lists come from</dt>
                 <dd>
-                  Chain {o.chainId}
+                  {signedLists(o) ? `A publisher-signed log, for chain ${o.chainId}. Publisher key:` : `Chain ${o.chainId}`}
                   <div>
                     <Mono>{o.oracle}</Mono>
                   </div>
@@ -172,8 +172,10 @@ content-type: application/json
             </dl>
             <CopyRow label="Verification key fingerprint" value={o.statement.vkSha256} />
             <p className="pc-note">
-              The prover page must be built with this chain and list contract in its trusted list, or it will refuse
+              The prover page must be built with this chain and {sourceWord(o)} in its trusted list, or it will refuse
               your requests.
+              {signedLists(o) &&
+                " A signed list is the publisher's word: nothing proves the balances, and nothing checks that everyone is shown the same log."}
             </p>
           </section>
           <section className="pc-card tight">

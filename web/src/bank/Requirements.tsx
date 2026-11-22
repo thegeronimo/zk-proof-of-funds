@@ -42,7 +42,7 @@ function RequirementCard({ req, overview }: { req: Requirement; overview: Overvi
           <span className="pc-stat-value">{latest ? `Check ${groupDigits(latest.epoch)}` : "None"}</span>
           {latest && (
             <span className="pc-list-sub">
-              {evidenceShort(latest.provenance)}, {listLife(latest, overview.headBlock, overview.chainId)}
+              {evidenceShort(latest.provenance)}, {listLife(latest, overview.headBlock, overview.chainId, overview.listClock)}
             </span>
           )}
         </div>
@@ -71,7 +71,7 @@ function RequirementCard({ req, overview }: { req: Requirement; overview: Overvi
                 <Mono>{req.policyId}</Mono>
                 {!words && (
                   <div className="pc-hint">
-                    This build has no description for this policy. Ask the registry owner what it requires.
+                    This build has no description for this policy. Ask whoever publishes the policy what it requires.
                   </div>
                 )}
               </dd>
@@ -179,7 +179,7 @@ export default function Requirements() {
 
       <p className="pc-note">
         You choose from policies that already exist. What a policy requires (which asset, how much, how often it is
-        checked) is set by the registry owner, not here. Counts cover the most recent{" "}
+        checked) is set by whoever publishes the policy, not here. Counts cover the most recent{" "}
         {groupDigits(requirements.data.countedOver)} requests.
       </p>
     </main>

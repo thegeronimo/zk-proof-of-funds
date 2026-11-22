@@ -97,6 +97,21 @@ independent pin compared with what the linked toolchain crate embeds, so a
 circuit or Barretenberg change must be approved here before the service will
 start.
 
+## Lists from a signed log
+
+Set `"list_source": "signed_log"` and `"log_file"` in the config, and put the
+publisher key's address in `"oracle"`. The service then reads lists from a
+publisher-signed log (`SignedLogRootSource`) instead of the roots file. Every
+check below is unchanged; three things differ:
+
+- `valid_until` is unix seconds, compared with the service clock. The staff
+  overview reports `"listClock": "unix"`.
+- Every list is `operator_asserted`.
+- A log that fails any rule, or no longer contains what was read earlier,
+  refuses every request and proof with `internal`.
+
+See [docs/SIGNED_LISTS.md](../../docs/SIGNED_LISTS.md).
+
 ## Staff API
 
 For the bank's own staff console ([docs/BANK_CONSOLE.md](../../docs/BANK_CONSOLE.md)),

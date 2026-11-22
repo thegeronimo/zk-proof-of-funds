@@ -14,7 +14,7 @@
 //  - Anything derived from the wallet (address, signature, membership) is wiped
 //    when the flow ends, and the signature is dropped as soon as a proof exists.
 
-import { isAllowedOracle, type AllowedOracle } from "./config";
+import { findSource, isAllowedOracle, type AllowedOracle } from "./config";
 import type {
   Hex,
   ListStatus,
@@ -404,23 +404,36 @@ export function canConnect(s: State): boolean {
   return s.phase === "review" && s.rootCheck.status === "confirmed" && s.listCheck.status === "ready";
 }
 
+/** True when the request's source is a publisher-signed log this build trusts, not a contract. */
+export function sourceIsSigned(s: State): boolean {
+  return !!s.request && !!findSource(s.allowedOracles, s.request.chainId, s.request.oracle)?.logUrl;
+}
+
+/** How to name the place the list is checked against. */
+export function sourceWords(s: State): { signed: boolean; on: string; name: string; term: string } {
+  return sourceIsSigned(s)
+    ? { signed: true, on: "in the publisher's signed log", name: "the publisher's signed log", term: "In the publisher's log" }
+    : { signed: false, on: "on Ethereum", name: "Ethereum", term: "Published on Ethereum" };
+}
+
 /** Why Connect is disabled, or null when it is enabled. */
 export function connectBlockReason(s: State): string | null {
   if (canConnect(s)) return null;
+  const where = sourceWords(s).name;
   const rc = s.rootCheck;
   if (rc.status === "failed") {
     switch (rc.reason) {
       case "no-source":
         return `${NO_SOURCE_MESSAGE} Connecting is turned off.`;
       case "no-rpc":
-        return "Connecting is turned off because this page could not check the list against Ethereum.";
+        return `Connecting is turned off because this page could not check the list against ${where}.`;
       case "not-published":
         return "Connecting is turned off because no list is published for this request's period.";
       default:
-        return "Connecting is turned off until the list has been checked against Ethereum.";
+        return `Connecting is turned off until the list has been checked against ${where}.`;
     }
   }
-  if (rc.status === "checking") return "Connecting is available once the list has been checked against Ethereum.";
+  if (rc.status === "checking") return `Connecting is available once the list has been checked against ${where}.`;
   if (s.listCheck.status === "failed") return "Connecting is turned off until the list has been downloaded and checked.";
   return "Getting the published list…";
 }
@@ -437,7 +450,8 @@ export function shouldLoadList(s: State): boolean {
 }
 
 /** Second line under "Published list": what the published entry actually claims. */
-export function provenanceLine(p: 0 | 1 | 2): string {
+export function provenanceLine(p: 0 | 1 | 2, signed = false): string {
+  if (signed) return "Signed by the publisher: balances are not proven, and this page cannot tell whether others are shown the same log";
   switch (p) {
     case 2:
       return "Completeness and balances proven for the recorded block range";

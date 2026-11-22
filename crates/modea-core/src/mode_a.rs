@@ -57,7 +57,7 @@ const DOMAIN_TYPE: &str =
     "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)";
 const REQUEST_TYPE: &str = "ProofRequest(uint32 schemaVersion,string relyingParty,bytes32 account,string action,bytes32 policyId,uint64 epoch,bytes32 solventSetRoot,uint32 minStreak,bytes32 challenge,uint64 expiry,string notice)";
 
-fn keccak256(data: &[u8]) -> [u8; 32] {
+pub(crate) fn keccak256(data: &[u8]) -> [u8; 32] {
     let mut k = Keccak::v256();
     let mut out = [0u8; 32];
     k.update(data);
@@ -65,7 +65,7 @@ fn keccak256(data: &[u8]) -> [u8; 32] {
     out
 }
 
-fn word_u64(v: u64) -> [u8; 32] {
+pub(crate) fn word_u64(v: u64) -> [u8; 32] {
     let mut w = [0u8; 32];
     w[24..].copy_from_slice(&v.to_be_bytes());
     w

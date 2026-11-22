@@ -30,6 +30,7 @@ wallet connect.
 | Variable | Meaning |
 |---|---|
 | `VITE_RPC_URL` | The endpoint used to read the published root before any wallet is connected. Must not be the relying party's |
+| `VITE_ALLOWED_PUBLISHERS` | Comma-separated `<chainId>:<publisher address>=<log URL>`. Trusts lists signed by that key into the log at that URL, with no contract and no RPC endpoint. A signed list is the publisher's word. See [docs/SIGNED_LISTS.md](../docs/SIGNED_LISTS.md) |
 | `VITE_ALLOWED_ORACLES` | Comma-separated `<chainId>:<oracle address>` pairs this prover trusts. A request naming any other source is refused. Without this, a relying party could publish its own list on its own contract |
 
 The request link never supplies either.

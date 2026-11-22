@@ -17,6 +17,7 @@ import {
   humanAction,
   proveRows,
   provenanceLine,
+  sourceWords,
   sendHost,
   shortHex,
   streakPhrase,
@@ -105,15 +106,16 @@ export function ReviewScreen(p: { s: State; onConnect: () => void; onRetryRoot: 
   } else if (s.rootCheck.status === "checking") {
     listRow = <span role="status">Checking…</span>;
   } else if (s.listCheck.status === "loading") {
-    listRow = <span role="status">Confirmed on Ethereum. Downloading the list…</span>;
+    listRow = <span role="status">Confirmed {sourceWords(s).on}. Downloading the list…</span>;
   } else {
     const published = s.rootCheck.status === "confirmed" ? s.rootCheck.published : null;
     listRow = (
       <span className="with-icon">
         <CheckCircleIcon color="#0E5A4B" className="shift-icon" />
         <span>
-          Matches the list published on Ethereum: {walletsMeet(s.listCheck.list.eligible)}.
-          {published && <span className="raw">{provenanceLine(published.provenance)}</span>}
+          Matches the list {sourceWords(s).signed ? "the publisher signed" : "published on Ethereum"}:{" "}
+          {walletsMeet(s.listCheck.list.eligible)}.
+          {published && <span className="raw">{provenanceLine(published.provenance, sourceWords(s).signed)}</span>}
         </span>
       </span>
     );
@@ -609,15 +611,16 @@ export function HardStopScreen({ s }: { s: State }) {
   const cause = stop?.cause ?? "root-mismatch";
   const rows: { term: string; value: ReactNode }[] = [];
   let title = "This request doesn't match the published list";
+  const src = sourceWords(s);
   let body =
-    "The list this request points to is not the one published on Ethereum. A proof against an unknown list could reveal which wallet is yours, so this page will not make one.";
+    `The list this request points to is not the one published ${src.on}. A proof against an unknown list could reveal which wallet is yours, so this page will not make one.`;
   const root = <span className="mono">{shortHex(req(s).solventSetRoot)}</span>;
 
   if (cause === "revoked") {
     title = "This list has been withdrawn";
     body =
-      "The list this request points to has been withdrawn on Ethereum, so it can't be relied on. A proof against it could reveal which wallet is yours, so this page will not make one.";
-    rows.push({ term: "Request points to", value: root }, { term: "Published on Ethereum", value: "Withdrawn" });
+      `The list this request points to has been withdrawn ${src.on}, so it can't be relied on. A proof against it could reveal which wallet is yours, so this page will not make one.`;
+    rows.push({ term: "Request points to", value: root }, { term: src.term, value: "Withdrawn" });
   } else if (cause === "chain-mismatch") {
     title = "This request is for a different network";
     body =
@@ -629,17 +632,17 @@ export function HardStopScreen({ s }: { s: State }) {
   } else if (cause === "unknown-oracle") {
     title = "This request points to a list source this prover doesn't recognise";
     body =
-      "The link names an Ethereum contract that this page was not built to trust, so it cannot tell whether the list is genuine. A proof against an unverified list could reveal which wallet is yours, so this page will not make one.";
+      "The link names a list source (an Ethereum contract, or a publisher's signing key) that this page was not built to trust, so it cannot tell whether the list is genuine. A proof against an unverified list could reveal which wallet is yours, so this page will not make one.";
     rows.push(
       { term: "Request names chain", value: String(req(s).chainId) },
-      { term: "Request names contract", value: <span className="mono">{shortHex(req(s).oracle)}</span> },
+      { term: "Request names source", value: <span className="mono">{shortHex(req(s).oracle)}</span> },
     );
   } else if (cause === "list-mismatch" && stop?.counts) {
     title = "The list you downloaded isn't the one published";
     body =
-      "The downloaded list and the entry published on Ethereum disagree about how many wallets are on the list. A proof against the wrong list could reveal which wallet is yours, so this page will not make one.";
+      `The downloaded list and the entry published ${src.on} disagree about how many wallets are on the list. A proof against the wrong list could reveal which wallet is yours, so this page will not make one.`;
     rows.push(
-      { term: "Published on Ethereum", value: `${stop.counts.published.toLocaleString("en-US")} wallets` },
+      { term: src.term, value: `${stop.counts.published.toLocaleString("en-US")} wallets` },
       { term: "Downloaded list has", value: `${stop.counts.downloaded.toLocaleString("en-US")} wallets` },
     );
   } else if (cause === "list-mismatch") {

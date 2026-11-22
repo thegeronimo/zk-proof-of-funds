@@ -3,10 +3,32 @@
  * returns, and how its codes are put into words. No React, no network.
  */
 
+import { formatUnits } from "viem";
 import { findPolicy, formatThreshold } from "../config/policies";
 import { blocksAsDuration, chainName, groupDigits } from "../console/policyModel";
 
 export type ProvenanceCode = "operator_asserted" | "balances_proven" | "range_scan_proven";
+
+/**
+ * What a list's `validUntil` and the verifier's `headBlock` count in:
+ * blocks of the list's chain, or unix seconds when the lists come from a
+ * publisher-signed log instead of a contract.
+ */
+export type ListClock = "block" | "unix";
+
+/** A policy as a publisher-signed log states it (the registry's fields). */
+export interface PolicyDoc {
+  thresholdWei: string;
+  tokenAddress: string;
+  chainId: number;
+  epochLengthBlocks: number;
+  maxBlockAge: number;
+  rootTTLBlocks: number;
+  scope: string;
+  trustedMode: boolean;
+  startBlock: number;
+  version: number;
+}
 
 /** One published list, as the verifier's root source sees it. */
 export interface ListRecord {
@@ -19,6 +41,8 @@ export interface ListRecord {
   validUntil: number;
   revoked: boolean;
   finalized: boolean;
+  /** Only in the policy picker, and only when the list source states the policy. */
+  policy?: PolicyDoc | null;
 }
 
 export interface Requirement {
@@ -70,6 +94,8 @@ export interface Overview {
   oracle: string;
   requestTtlSecs: number;
   headBlock: number;
+  /** Absent from an older verifier: blocks. */
+  listClock?: ListClock;
   now: number;
   statement: { version: number; proofSystem: string; bbVersion: string; vkSha256: string };
 }
@@ -112,10 +138,22 @@ export function evidenceShort(code: ProvenanceCode): string {
   return EVIDENCE.find((e) => e.code === code)?.short ?? code;
 }
 
-/** What a policy means, when this build's catalog knows it. */
-export function policyWords(policyId: string): string | null {
+/**
+ * What a policy means: from this build's catalog, else from the policy the
+ * list source itself states (a signed log does).
+ */
+export function policyWords(policyId: string, doc?: PolicyDoc | null): string | null {
   const known = findPolicy(policyId);
-  if (!known) return null;
+  if (!known) {
+    if (!doc) return null;
+    // The native asset is taken to have 18 decimals. A token's decimals are
+    // not in the policy, so its amount is given in the token's smallest unit.
+    const native = /^0x0{40}$/.test(doc.tokenAddress);
+    const amount = native
+      ? `${formatUnits(BigInt(doc.thresholdWei), 18)} of the native asset`
+      : `${groupDigits(BigInt(doc.thresholdWei))} smallest units of token ${doc.tokenAddress.slice(0, 10)}…`;
+    return `Holds at least ${amount} on ${chainName(doc.chainId)}`;
+  }
   const asset = known.token_address ? `of token ${known.token_address.slice(0, 10)}…` : "";
   return `Holds at least ${formatThreshold(known)} ${asset}`.trim() + ` on ${chainName(known.chain_id)}`;
 }
@@ -146,9 +184,20 @@ export function dateTime(unix: number): string {
   return new Date(unix * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
-/** How long a list still has, in blocks and roughly in time. */
-export function listLife(list: ListRecord, headBlock: number, chainId: number): string {
+/** True when lists come from a publisher-signed log, not a contract. */
+export function signedLists(overview: { listClock?: ListClock } | undefined): boolean {
+  return overview?.listClock === "unix";
+}
+
+/** What the 20-byte source address is. */
+export function sourceWord(overview: { listClock?: ListClock } | undefined): string {
+  return signedLists(overview) ? "publisher key" : "list contract";
+}
+
+/** How long a list still has: in blocks and roughly in time, or in time alone for a signed log. */
+export function listLife(list: ListRecord, headBlock: number, chainId: number, clock: ListClock = "block"): string {
   const left = list.validUntil - headBlock;
+  if (clock === "unix") return left < 0 ? `expired ${duration(-left)} ago` : `good for another ${duration(left)}`;
   if (left < 0) return `expired ${plural(-left, "block")} ago`;
   const time = blocksAsDuration(BigInt(left), chainId);
   return `good for ${plural(left, "more block")}${time ? ` (${time})` : ""}`;
@@ -167,7 +216,7 @@ const OUTCOMES: Record<string, { group: number; text: string }> = {
   wrong_relying_party: { group: 2, text: "The request names a different organisation." },
   action_mismatch: { group: 2, text: "The proof was offered for a different requirement than the request was issued for." },
   unknown_action: { group: 2, text: "The requirement no longer exists." },
-  wrong_eligibility_source: { group: 3, text: "The list does not come from the chain and list contract this service is set to trust." },
+  wrong_eligibility_source: { group: 3, text: "The list does not come from the source this service is set to trust." },
   policy_mismatch: { group: 3, text: "The request is for a different policy than the requirement uses." },
   streak_below_tier: { group: 3, text: "The request asks for fewer consecutive checks than the requirement does." },
   root_not_found: { group: 4, text: "No list is published for that policy and check." },
@@ -210,7 +259,7 @@ export const STAGES: { title: string; desc: string }[] = [
   },
   {
     title: "It points at the right source and policy",
-    desc: "The chain, the list contract and the policy are the ones the requirement uses, with at least its minimum consecutive checks.",
+    desc: "The chain, the list source and the policy are the ones the requirement uses, with at least its minimum consecutive checks.",
   },
   {
     title: "The list was still good when the proof arrived",

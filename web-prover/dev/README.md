@@ -29,6 +29,19 @@ staff routes are not reachable through port 5184.
 Headless check, no browser: `node web-prover/dev/roundtrip.mjs` (add `--wrong-root` to check the native prover refuses).
 Setup alone: `node web-prover/dev/setup.mjs [--fresh]` (writes `dev/.run/`, which is gitignored).
 
+## Signed lists (no contract)
+
+```bash
+node web-prover/dev/run.mjs --signed --fresh
+```
+
+Needs `cargo build --release -p zk-pof-modea-publisher` as well. No mock RPC
+is started. The harness makes a publisher key and a signed log in
+`dev/.run/`, the bank serves the log at `/log.jsonl`, and the printed prover
+command uses `VITE_ALLOWED_PUBLISHERS` instead of the RPC variables. It also
+prints a command that withdraws the list while everything is running. See
+[docs/SIGNED_LISTS.md](../../docs/SIGNED_LISTS.md).
+
 ## Ports and what each piece stands in for
 
 | Port | Piece | Production equivalent |

@@ -9,7 +9,7 @@
 import * as core from "../core/index";
 import type { ProverLink } from "../core/index";
 import type { ProofRequest, ProverCore, PublishedRoot, WalletConnector } from "../core/types";
-import { parseAllowedOracles, type AllowedOracle } from "./config";
+import { findSource, mergeSources, parseAllowedOracles, parseAllowedPublishers, type AllowedOracle } from "./config";
 import * as mock from "./mock";
 import { createDevConnector, createInjectedConnector, devKeyFromSearch } from "./wallet";
 
@@ -21,8 +21,9 @@ export interface Services {
   /** From VITE_RPC_URL, never from the link. Empty when unset. */
   rpcUrl: string;
   /**
-   * From VITE_ALLOWED_ORACLES (`<chainId>:<0x address>,...`), never from the link. The published
-   * root is only read from, and trusted for, an oracle on this list. Empty fails closed.
+   * From VITE_ALLOWED_ORACLES (`<chainId>:<0x address>,...`) and VITE_ALLOWED_PUBLISHERS
+   * (`<chainId>:<0x address>=<log URL>,...`), never from the link. The published root is only
+   * read from, and trusted for, a source on this list. Empty fails closed.
    */
   allowedOracles: AllowedOracle[];
   parseLink(hash: string): AppLink;
@@ -54,13 +55,23 @@ export function getServices(search: string = globalThis.location?.search ?? ""):
       dev,
     };
   }
+  const allowedOracles = mergeSources(
+    parseAllowedOracles(import.meta.env.VITE_ALLOWED_ORACLES as string | undefined),
+    parseAllowedPublishers(import.meta.env.VITE_ALLOWED_PUBLISHERS as string | undefined),
+  );
   return {
     mock: null,
     rpcUrl: (import.meta.env.VITE_RPC_URL as string | undefined) ?? "",
-    allowedOracles: parseAllowedOracles(import.meta.env.VITE_ALLOWED_ORACLES as string | undefined),
+    allowedOracles,
     parseLink: (hash) => core.parseProverLink(hash),
     typedDataFor: core.typedDataFor,
-    readPublishedRoot: core.readPublishedRoot,
+    // Which check applies is decided by this build's allowlist, never by the link.
+    readPublishedRoot: (rpcUrl, request) => {
+      const source = findSource(allowedOracles, request.chainId, request.oracle);
+      return source?.logUrl
+        ? core.readSignedRoot(source.logUrl, source.oracle, request)
+        : core.readPublishedRoot(rpcUrl, request);
+    },
     createCore: core.createProverCore,
     injected: createInjectedConnector(),
     dev,

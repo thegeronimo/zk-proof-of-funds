@@ -4,6 +4,7 @@
 //  - proxies /v1/* to the verifier, adding x-account-id from a session cookie THIS server sets
 //    (the browser never chooses the account header; any x-account-id it sends is dropped)
 //  - serves the fixture snapshot at /snapshot.bin with CORS + CORP for the isolated prover page
+//  - serves the publisher's signed list log at /log.jsonl when the harness made one (--signed)
 //  - DEVELOPMENT ONLY: /dev/dev-key returns the fixture's development key (disable with --no-dev-key)
 // Usage: node web-prover/dev/bank.mjs [--fixture <dir>] [--port 5184] [--verifier-port 8787]
 //        [--prover-url http://localhost:5183/] [--no-dev-key]
@@ -11,7 +12,7 @@ import http from "node:http";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync, existsSync, statSync, createReadStream } from "node:fs";
 import path from "node:path";
-import { DEV_DIR, PORTS, DEMO_ACCOUNT, RELYING_PARTY, ACTION, readFixture, fixtureDirFromArgs, isMain } from "./common.mjs";
+import { DEV_DIR, PORTS, DEMO_ACCOUNT, RELYING_PARTY, ACTION, LIST_LOG_FILE, readFixture, fixtureDirFromArgs, isMain } from "./common.mjs";
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json" };
 const flag = (args, name, dflt) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : dflt; };
@@ -41,6 +42,15 @@ export function startBank({ fixtureDir, port = PORTS.bank, verifierPort = PORTS.
       if (req.method === "OPTIONS") return void res.writeHead(204, { ...h, "access-control-allow-methods": "GET, OPTIONS", "content-length": 0 }).end();
       res.writeHead(200, h);
       return void (req.method === "HEAD" ? res.end() : createReadStream(fx.snapshotPath).pipe(res));
+    }
+
+    // The publisher's signed log. In this demo the bank's server hosts it; anyone could,
+    // since every entry is signed. Read fresh each time so a withdrawal shows at once.
+    if (url.pathname === "/log.jsonl") {
+      const h = { "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin", "content-type": "application/x-ndjson", "cache-control": "no-store" };
+      if (req.method === "OPTIONS") return void res.writeHead(204, { ...h, "access-control-allow-methods": "GET, OPTIONS" }).end();
+      if (!existsSync(LIST_LOG_FILE)) return void res.writeHead(404, h).end();
+      return void res.writeHead(200, h).end(readFileSync(LIST_LOG_FILE));
     }
 
     if (url.pathname.startsWith("/v1/")) {

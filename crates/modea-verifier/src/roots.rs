@@ -1,8 +1,19 @@
 //! Where solvent-set roots come from.
 
 use crate::config::{hexbytes, Provenance};
+use crate::service::Clock;
 use serde::{Deserialize, Serialize};
-use std::sync::RwLock;
+use std::sync::{Arc, Mutex, RwLock};
+use zk_pof_modea_core::signed_log::{verify_log, ListLog, ListState, LogState, PolicyDoc};
+
+/// What `valid_until` and [`RootSource::head_block`] count in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ListClock {
+    /// Block numbers of the source chain (the contract version).
+    Block,
+    /// Unix seconds (a signed log).
+    UnixTime,
+}
 
 /// One `SolventSetOracle.SetEntry`, plus where it was read from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,6 +64,15 @@ pub trait RootSource: Send + Sync {
     /// that cannot enumerate returns nothing.
     fn policies(&self) -> anyhow::Result<Vec<[u8; 32]>> {
         Ok(Vec::new())
+    }
+    /// The unit of `valid_until` and `head_block`.
+    fn clock(&self) -> ListClock {
+        ListClock::Block
+    }
+    /// What a policy requires, when the source itself says. A signed log
+    /// does; the static file does not.
+    fn policy_doc(&self, _policy_id: &[u8; 32]) -> anyhow::Result<Option<PolicyDoc>> {
+        Ok(None)
     }
 }
 
@@ -124,5 +144,96 @@ impl RootSource for StaticRootSource {
         let g = self.inner.read().unwrap();
         let set: std::collections::BTreeSet<[u8; 32]> = g.roots.iter().map(|r| r.policy_id).collect();
         Ok(set.into_iter().collect())
+    }
+}
+
+/// Roots from a publisher-signed log instead of a contract.
+///
+/// The source is still named by `(chain_id, 20-byte address)`: the address
+/// is the publisher key's, where the contract version has the oracle's.
+///
+/// Every call reads and checks the WHOLE log again, so a withdrawal or a
+/// broken log is seen on the next proof. `valid_until` is unix seconds and
+/// [`RootSource::head_block`] is the service clock's "now": the expiry rule
+/// `head > valid_until` is unchanged, only the unit differs.
+///
+/// Lists are always [`Provenance::OperatorAsserted`]: nothing in a signed
+/// log proves a balance. They are reported final, since there is no chain to
+/// reorganise.
+///
+/// A reading that no longer contains what an earlier reading held is
+/// refused (the log was rewritten or cut short). That memory is per process:
+/// NOT DONE — it is not kept across a restart, and two readers are never
+/// compared. See `ListLog`.
+pub struct SignedLogRootSource {
+    log: Arc<dyn ListLog>,
+    chain_id: u64,
+    publisher: [u8; 20],
+    clock: Arc<dyn Clock>,
+    seen: Mutex<Option<LogState>>,
+}
+
+impl SignedLogRootSource {
+    pub fn new(log: Arc<dyn ListLog>, chain_id: u64, publisher: [u8; 20], clock: Arc<dyn Clock>) -> Self {
+        Self { log, chain_id, publisher, clock, seen: Mutex::new(None) }
+    }
+
+    /// Read, verify and compare with the last reading.
+    pub fn load(&self) -> anyhow::Result<LogState> {
+        let state = verify_log(&self.log.read()?, self.chain_id, &self.publisher)?;
+        let mut seen = self.seen.lock().unwrap();
+        if let Some(before) = seen.as_ref() {
+            anyhow::ensure!(
+                state.extends(before),
+                "the list log no longer contains entries this service read earlier ({} then, {} now)",
+                before.len,
+                state.len
+            );
+        }
+        *seen = Some(state.clone());
+        Ok(state)
+    }
+
+    fn record(&self, policy_id: &[u8; 32], epoch: u64, list: &ListState) -> RootRecord {
+        RootRecord {
+            root: list.root,
+            policy_id: *policy_id,
+            epoch,
+            policy_config_hash: list.policy_config_hash,
+            provenance: Provenance::OperatorAsserted,
+            valid_until: list.valid_until,
+            revoked: list.withdrawn,
+            finalized: true,
+            chain_id: self.chain_id,
+            oracle: self.publisher,
+        }
+    }
+}
+
+impl RootSource for SignedLogRootSource {
+    fn entry(&self, policy_id: &[u8; 32], epoch: u64) -> anyhow::Result<Option<RootRecord>> {
+        Ok(self.load()?.lists.get(&(*policy_id, epoch)).map(|l| self.record(policy_id, epoch, l)))
+    }
+
+    fn latest(&self, policy_id: &[u8; 32]) -> anyhow::Result<Option<RootRecord>> {
+        Ok(self.load()?.latest(policy_id).map(|(epoch, l)| self.record(policy_id, epoch, l)))
+    }
+
+    fn head_block(&self) -> anyhow::Result<u64> {
+        Ok(self.clock.now_unix())
+    }
+
+    fn policies(&self) -> anyhow::Result<Vec<[u8; 32]>> {
+        let st = self.load()?;
+        let set: std::collections::BTreeSet<[u8; 32]> = st.lists.keys().map(|(p, _)| *p).collect();
+        Ok(set.into_iter().collect())
+    }
+
+    fn clock(&self) -> ListClock {
+        ListClock::UnixTime
+    }
+
+    fn policy_doc(&self, policy_id: &[u8; 32]) -> anyhow::Result<Option<PolicyDoc>> {
+        Ok(self.load()?.policies.get(policy_id).cloned())
     }
 }

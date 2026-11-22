@@ -3,6 +3,7 @@
 import { WorkerProverCore } from "./client";
 import { readPublishedRootImpl } from "./chain";
 export { RootNotPublishedError } from "./chain";
+import { readSignedRootImpl } from "./signedlog";
 import { buildProverLinkImpl, digestOf as digestOfImpl, parseProverLinkImpl, typedDataFor as typedDataForImpl } from "./request";
 import type { Hex, ProofRequest, ProverCore, PublishedRoot } from "./types";
 
@@ -48,6 +49,16 @@ export function digestOf(request: ProofRequest): Hex {
  */
 export function readPublishedRoot(rpcUrl: string, request: ProofRequest): Promise<PublishedRoot> {
   return readPublishedRootImpl(rpcUrl, request);
+}
+
+/**
+ * The same answer from a publisher-signed log: fetch the log at `logUrl`,
+ * check every entry against the publisher's address, and return the list for
+ * the request's policy and period. `logUrl` and `publisher` come from this
+ * build's configuration, never from the link.
+ */
+export function readSignedRoot(logUrl: string, publisher: Hex, request: ProofRequest): Promise<PublishedRoot> {
+  return readSignedRootImpl(logUrl, publisher, request);
 }
 
 /** Start the proving worker. */

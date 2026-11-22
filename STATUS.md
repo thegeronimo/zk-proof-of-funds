@@ -4,7 +4,7 @@ Short, honest answer to "what works, what doesn't, what's next". Detail lives
 in [EXECUTION_PLAN.md](EXECUTION_PLAN.md); this page exists so nobody has to
 read 1,500 lines to find out whether something is safe to rely on.
 
-**Last updated**: 2026-11-20 (bank console added; Mode A desktop flow added 2026-11-19; everything else as of 2026-07-27, end of Phase 16).
+**Last updated**: 2026-11-22 (signed lists added; bank console added 2026-11-20; Mode A desktop flow added 2026-11-19; everything else as of 2026-07-27, end of Phase 16).
 
 ---
 
@@ -115,6 +115,25 @@ the Mode A verifier. Details: [docs/BANK_CONSOLE.md](docs/BANK_CONSOLE.md).
 | Automated test of the screens | ❌ **None** | |
 | Staff sign-in | ❌ **Stand-in** | One shared token |
 | Verifier reads lists from the chain | ❌ **NOT done** | Still the static file; the console shows what the file says |
+
+### Signed lists (Mode A with no contract)
+
+A publisher signs policies and lists into a log; the verifier and the browser
+prover check the log instead of the contracts. Details and limits:
+[docs/SIGNED_LISTS.md](docs/SIGNED_LISTS.md).
+
+| Piece | State |
+|---|---|
+| Log format and rules (`crates/modea-core/src/signed_log.rs`) | Unit-tested; Rust and TypeScript agree on a committed vector |
+| Verifier reading a signed log | Tested with one real proof, plus expiry, withdrawal, a shortened log and an edited log |
+| Publisher tool (`zkpof-publish`) | Tested against a stand-in balance server, not a real chain |
+| Browser prover | Tried by hand once on the local harness: proof made, sent, confirmed; then list withdrawn and the next request refused |
+| Bank console | Shows time-based expiry and the policy's meaning from the log. Two pages looked at by hand (requirements, new requirement); check detail and integrate not opened in this mode |
+
+Not done: a real log service (the `ListLog` interface has only a file behind
+it, so two readers being shown different logs is not detected), a publisher
+screen, signed-log support in the desktop prover. A signed list is the
+publisher's word: it never counts as proven balances.
 
 ### Why the EVM leg is outstanding
 

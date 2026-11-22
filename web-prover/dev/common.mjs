@@ -24,7 +24,13 @@ export const VALID_UNTIL = 1_007_200;
 export const BIN = {
   verifier: path.join(REPO, "target/release/zkpof-modea-verifier"),
   prove: path.join(REPO, "target/release/zkpof-prove"),
+  publish: path.join(REPO, "target/release/zkpof-publish"),
 };
+// Signed mode (`--signed`): no contract and no RPC. The harness makes a
+// publisher key and a signed list log here; the bank serves the log.
+export const PUBLISHER_KEY_FILE = path.join(RUN_DIR, "publisher-key.hex");
+export const LIST_LOG_FILE = path.join(RUN_DIR, "list-log.jsonl");
+export const SIGNED_STATE_FILE = path.join(RUN_DIR, "signed.json");
 
 export function readFixture(dir = DEFAULT_FIXTURE) {
   const req = path.join(dir, "request.json");
@@ -119,7 +125,7 @@ export function installSignalHandlers(onStop) {
 export function requireBinaries(names) {
   const missing = names.filter((n) => !existsSync(BIN[n]));
   if (missing.length) {
-    const hints = { verifier: "cargo build --release -p zk-pof-modea-verifier", prove: "cargo build --release -p zk-pof-modea-prover" };
+    const hints = { verifier: "cargo build --release -p zk-pof-modea-verifier", prove: "cargo build --release -p zk-pof-modea-prover", publish: "cargo build --release -p zk-pof-modea-publisher" };
     throw new Error(`missing binaries: ${missing.map((n) => BIN[n]).join(", ")}\nbuild with: ${missing.map((n) => hints[n]).join(" && ")}`);
   }
 }

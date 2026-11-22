@@ -125,6 +125,11 @@ export interface PublishedRoot {
   /** 0 operator-asserted, 1 balances-proven, 2 range-scan-proven. */
   provenance: 0 | 1 | 2;
   revoked: boolean;
+  /**
+   * Where the entry was read: the oracle contract (the default when absent)
+   * or a publisher-signed log. A signed list is always provenance 0.
+   */
+  source?: "contract" | "signed-log";
 }
 
 /** Minimal wallet surface the interface needs. Implemented for an injected (extension) wallet and for a development key. */

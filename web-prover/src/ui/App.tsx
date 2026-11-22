@@ -11,6 +11,7 @@ import {
   reducer,
   shouldLoadList,
   shouldReadRoot,
+  sourceIsSigned,
   stepOf,
   type State,
 } from "./flow";
@@ -98,7 +99,8 @@ export default function App() {
     const s = stateRef.current;
     // Never for an oracle this build does not trust (the link names it), and never with no allowlist.
     if (!s.request || !shouldReadRoot(s)) return;
-    if (!services.rpcUrl) {
+    const signed = sourceIsSigned(s);
+    if (!signed && !services.rpcUrl) {
       dispatch({
         type: "ROOT_FAILED",
         reason: "no-rpc",
@@ -118,7 +120,9 @@ export default function App() {
             : dispatch({
                 type: "ROOT_FAILED",
                 reason: "network",
-                message: "The published list could not be read from Ethereum. Check your connection and try again.",
+                message: signed
+                  ? "The publisher's signed log could not be read or did not check out. Check your connection and try again."
+                  : "The published list could not be read from Ethereum. Check your connection and try again.",
               })),
       );
     return () => {

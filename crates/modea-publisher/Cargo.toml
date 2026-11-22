@@ -1,0 +1,20 @@
+[package]
+name = "zk-pof-modea-publisher"
+version.workspace = true
+edition.workspace = true
+description = "Publisher tool for the signed-log version of Mode A: signs policies and lists into a log, with no contract."
+
+[dependencies]
+zk-pof-common = { workspace = true }
+zk-pof-modea-core = { path = "../modea-core" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+hex = { workspace = true }
+rand = { workspace = true }
+# Blocking HTTP for reading balances over JSON-RPC.
+ureq = { version = "2", default-features = false, features = ["tls", "json"] }
+
+[[bin]]
+name = "zkpof-publish"
+path = "src/main.rs"

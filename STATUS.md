@@ -93,7 +93,9 @@ Added 2026-11-19. A prototype, not a product. Plan and findings:
 | Browser code matches the Rust reference (digest, public inputs, list root and path) | ✅ Verified | Tests against values the Rust reference writes into each fixture |
 | Full round trip in a browser: bank → prover page → proof → bank grants | ✅ Done once, by hand | Chromium, development key as the wallet, demo bank in `web-prover/dev/` in front of the real verifier |
 | Desktop browser speed | ✅ Measured in one browser | About 3.5 s to prove with threads, 17 s without. [docs/PERFORMANCE.md](docs/PERFORMANCE.md) |
-| A real wallet extension, WalletConnect, hardware wallets | ❌ **NOT tested** | Only a development key has signed |
+| Wallet picker: lists each installed extension (EIP-6963), asks the wallet to change network when it must, refuses a wallet that cannot sign with its own key | ✅ Tested with stand-ins | `web-prover/src/ui/wallet.test.ts`; once by hand in Chromium with two stand-in wallets announced from the page console, through to "Confirmed" |
+| A real wallet extension (MetaMask, Rabby), hardware wallets | ❌ **NOT tested** | No real wallet has signed. To try one: `run.mjs --signed --wallet <address> --chain-id 1` |
+| WalletConnect and phone wallets | ❌ Not built | |
 | Safari, Firefox, any phone, any in-app browser | ❌ **NOT tested** | |
 | Peak memory in the browser | ❌ **NOT measured** | |
 | The 44,000-character return link in browsers other than Chromium | ❌ **NOT tested** | |

@@ -5,6 +5,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { DefList, Title } from "./components";
+import type { WalletChoice } from "./wallet";
 import {
   MIN_ANONYMITY,
   PROVE_TIME_ESTIMATE,
@@ -177,7 +178,8 @@ export function ConnectScreen(p: {
   s: State;
   busy: boolean;
   hasDevKey: boolean;
-  onInjected: () => void;
+  wallets: WalletChoice[];
+  onWallet: (w: WalletChoice) => void;
   onDev: () => void;
   onBack: () => void;
 }) {
@@ -187,13 +189,25 @@ export function ConnectScreen(p: {
       <Title>Choose the wallet that holds the funds</Title>
       <p className="lead">Your wallet connects to this page only. {bank} is not part of the connection and never sees which wallet you pick.</p>
       <div className="options">
-        <Option
-          icon={<MonitorIcon color="#0E5A4B" />}
-          title="Browser wallet"
-          sub="A wallet extension installed in this browser"
-          onClick={p.onInjected}
-          disabled={p.busy}
-        />
+        {p.wallets.map((w) => (
+          <Option
+            key={w.key}
+            icon={w.icon ? <img src={w.icon} alt="" width={24} height={24} /> : <MonitorIcon color="#0E5A4B" />}
+            title={w.name}
+            sub="A wallet extension installed in this browser"
+            onClick={() => p.onWallet(w)}
+            disabled={p.busy}
+          />
+        ))}
+        {p.wallets.length === 0 && (
+          <Option
+            icon={<MonitorIcon color="#0E5A4B" />}
+            title="Browser wallet"
+            sub="A wallet extension installed in this browser"
+            disabled
+            note="No wallet extension was found in this browser"
+          />
+        )}
         <Option
           icon={<PhoneIcon color="#0E5A4B" />}
           title="Mobile wallet"
@@ -230,6 +244,9 @@ export function ConnectScreen(p: {
       )}
       <p className="note">
         Connecting lets this page read the wallet's address so it can look for it on the list, here on your device. It cannot move funds.
+      </p>
+      <p className="note">
+        Use an ordinary wallet account. Smart-contract wallets (such as Safe) cannot be used: the proof needs a signature made by the wallet's own key.
       </p>
       <TextButton onClick={p.onBack}>Back to the request</TextButton>
     </>

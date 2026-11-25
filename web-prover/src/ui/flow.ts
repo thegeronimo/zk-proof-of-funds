@@ -473,6 +473,20 @@ export function walletsMeet(n: number): string {
 }
 
 /** Hard-stop footer: truthful about whether a wallet was ever connected. */
+/** What to tell the customer when the wallet did not produce a usable signature. Nothing was sent in any case. */
+export function signFailureMessage(kind: "declined" | "network" | "unusable" | "other", chainId?: number): string {
+  switch (kind) {
+    case "declined":
+      return "You rejected the request in your wallet. Nothing was signed or sent. You can try again.";
+    case "network":
+      return `Your wallet is set to a different network from this request${chainId ? ` (chain ${chainId})` : ""} and could not switch to it. Select or add that network in your wallet, then try again. Nothing was sent.`;
+    case "unusable":
+      return "This wallet cannot be used here. The proof needs a signature made by the wallet's own key, and this one did not give that. Smart-contract wallets (such as Safe) and smart accounts work this way. Nothing was sent. Use an ordinary wallet account that holds the funds.";
+    default:
+      return "Your wallet did not sign the message. Nothing was sent. You can try again.";
+  }
+}
+
 export function walletStatement(walletConnected: boolean, bank: string): string {
   return walletConnected
     ? `Nothing was sent to ${bank}, and your wallet has been disconnected from this page.`

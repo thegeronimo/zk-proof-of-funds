@@ -30,6 +30,7 @@ export const BIN = {
 // publisher key and a signed list log here; the bank serves the log.
 export const PUBLISHER_KEY_FILE = path.join(RUN_DIR, "publisher-key.hex");
 export const LIST_LOG_FILE = path.join(RUN_DIR, "list-log.jsonl");
+export const SIGNED_LIST_FILE = path.join(RUN_DIR, "signed-list.bin");
 export const SIGNED_STATE_FILE = path.join(RUN_DIR, "signed.json");
 
 export function readFixture(dir = DEFAULT_FIXTURE) {

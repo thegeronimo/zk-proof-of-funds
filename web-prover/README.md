@@ -58,6 +58,20 @@ VITE_RPC_URL=http://127.0.0.1:8546 VITE_ALLOWED_ORACLES=31337:0x7da6710443958c24
 Then open `http://127.0.0.1:5184/?dev=1`. The `?dev=1` adds a development-key
 wallet option, which exists only in development builds.
 
+## Wallets
+
+The connect screen lists every wallet extension in the browser by name
+(EIP-6963: MetaMask, Rabby and others announce themselves), and falls back to
+the browser's default wallet when none does. No wallet is asked for anything
+until the customer picks it, and nothing about the choice is stored.
+
+- If the wallet refuses to sign because it is set to another network, the page
+  asks it to switch and tries once more. It never adds a network.
+- Only ordinary key-based accounts work. A smart-contract wallet (Safe, a smart
+  account) cannot sign with its own key; the page says so and sends nothing.
+- No real wallet has been tried yet: tests and one browser run used stand-ins.
+- Not built: WalletConnect, phone wallets, direct hardware-wallet support.
+
 Screens without any backend: `http://localhost:5183/?mock=ok`, and
 `not-eligible`, `small-group`, `root-mismatch`, `expired`, `slow`.
 

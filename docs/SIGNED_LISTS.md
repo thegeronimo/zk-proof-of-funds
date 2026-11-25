@@ -127,6 +127,7 @@ cargo build --release -p zk-pof-modea-publisher
 | `list` | Signs a list file's root into the log, valid for a number of seconds |
 | `withdraw` | Signs a withdrawal |
 | `show` | Checks a log and prints what it says |
+| `demo-list` | Demonstrations only. Copies a list and adds one wallet to it without reading any balance, so a real wallet can be tried on a local setup |
 
 `build-list` only looks at the candidates it is given, and trusts the RPC
 endpoint for the balances. It has been tested against a stand-in server, not
@@ -177,6 +178,18 @@ node web-prover/dev/run.mjs --signed --fresh
 That makes a publisher key, signs a policy and the fixture's list, starts the
 verifier and the demo bank, and prints the command for the prover page and
 one to withdraw the list while it runs.
+
+To try a real browser wallet (MetaMask, Rabby), put its address on the list
+and use a chain id the wallet already knows:
+
+```bash
+node web-prover/dev/run.mjs --signed --fresh --wallet <0x your address> --chain-id 1
+```
+
+Then open the bank page without `?dev=1`. `--wallet` takes an address, never a
+key. No balance is read: the address is simply added (`zkpof-publish
+demo-list`), so this shows the wallet flow and nothing about funds. This has
+not yet been done with a real wallet.
 
 ## Not done
 

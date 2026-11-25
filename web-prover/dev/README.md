@@ -26,6 +26,10 @@ fixture's development key to the prover (`?devkey=`): development only. Flags fo
 the bank staff console in `web/` signs in with it (see `docs/BANK_CONSOLE.md`). The bank server proxies only `/v1/*`, so the
 staff routes are not reachable through port 5184.
 
+Signed lists with a real browser wallet: `node web-prover/dev/run.mjs --signed --fresh --wallet <0x address> --chain-id 1`
+puts that address on the list (no balance is read) and makes requests for a chain the wallet knows. Open the bank page
+without `?dev=1`. See `docs/SIGNED_LISTS.md`.
+
 Headless check, no browser: `node web-prover/dev/roundtrip.mjs` (add `--wrong-root` to check the native prover refuses).
 Setup alone: `node web-prover/dev/setup.mjs [--fresh]` (writes `dev/.run/`, which is gitignored).
 

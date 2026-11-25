@@ -6,7 +6,7 @@
 //  - serves the fixture snapshot at /snapshot.bin with CORS + CORP for the isolated prover page
 //  - serves the publisher's signed list log at /log.jsonl when the harness made one (--signed)
 //  - DEVELOPMENT ONLY: /dev/dev-key returns the fixture's development key (disable with --no-dev-key)
-// Usage: node web-prover/dev/bank.mjs [--fixture <dir>] [--port 5184] [--verifier-port 8787]
+// Usage: node web-prover/dev/bank.mjs [--fixture <dir>] [--list <list file>] [--port 5184] [--verifier-port 8787]
 //        [--prover-url http://localhost:5183/] [--no-dev-key]
 import http from "node:http";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -17,7 +17,7 @@ import { DEV_DIR, PORTS, DEMO_ACCOUNT, RELYING_PARTY, ACTION, LIST_LOG_FILE, rea
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json" };
 const flag = (args, name, dflt) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : dflt; };
 
-export function startBank({ fixtureDir, port = PORTS.bank, verifierPort = PORTS.verifier, proverUrl = `http://localhost:${PORTS.prover}/`, devKey = true, log = console.log } = {}) {
+export function startBank({ fixtureDir, listFile = null, port = PORTS.bank, verifierPort = PORTS.verifier, proverUrl = `http://localhost:${PORTS.prover}/`, devKey = true, log = console.log } = {}) {
   const fx = readFixture(fixtureDir);
   const secret = randomBytes(32); // per-process: sessions do not survive a restart (the page just gets a new one)
   const sign = (v) => createHmac("sha256", secret).update(v).digest("base64url");
@@ -38,10 +38,12 @@ export function startBank({ fixtureDir, port = PORTS.bank, verifierPort = PORTS.
     if (!sessionValid(req.headers.cookie)) headers["set-cookie"] = `${sessionCookie()}; Path=/; HttpOnly; SameSite=Lax`;
 
     if (url.pathname === "/snapshot.bin") {
-      const h = { "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin", "content-type": "application/octet-stream", "content-length": statSync(fx.snapshotPath).size, "cache-control": "no-store" };
+      // `--list`: the list the harness signed, when it is not the fixture's (it may hold one extra wallet).
+      const listPath = listFile ?? fx.snapshotPath;
+      const h = { "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin", "content-type": "application/octet-stream", "content-length": statSync(listPath).size, "cache-control": "no-store" };
       if (req.method === "OPTIONS") return void res.writeHead(204, { ...h, "access-control-allow-methods": "GET, OPTIONS", "content-length": 0 }).end();
       res.writeHead(200, h);
-      return void (req.method === "HEAD" ? res.end() : createReadStream(fx.snapshotPath).pipe(res));
+      return void (req.method === "HEAD" ? res.end() : createReadStream(listPath).pipe(res));
     }
 
     // The publisher's signed log. In this demo the bank's server hosts it; anyone could,
@@ -93,6 +95,7 @@ if (isMain(import.meta.url)) {
   const port = Number(flag(args, "--port", PORTS.bank));
   await startBank({
     fixtureDir: fixtureDirFromArgs(args),
+    listFile: flag(args, "--list", null),
     port,
     verifierPort: Number(flag(args, "--verifier-port", PORTS.verifier)),
     proverUrl: flag(args, "--prover-url", process.env.PROVER_URL || `http://localhost:${PORTS.prover}/`),

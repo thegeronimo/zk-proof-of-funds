@@ -11,7 +11,7 @@ import type { ProverLink } from "../core/index";
 import type { ProofRequest, ProverCore, PublishedRoot, WalletConnector } from "../core/types";
 import { findSource, mergeSources, parseAllowedOracles, parseAllowedPublishers, type AllowedOracle } from "./config";
 import * as mock from "./mock";
-import { createDevConnector, createInjectedConnector, devKeyFromSearch } from "./wallet";
+import { createDevConnector, devKeyFromSearch, watchWallets, type WalletChoice } from "./wallet";
 
 export type AppLink = ProverLink & { /** Optional human threshold, e.g. "10 ETH". Mock data only today. */ label?: string };
 
@@ -30,8 +30,16 @@ export interface Services {
   typedDataFor(request: ProofRequest): unknown;
   readPublishedRoot(rpcUrl: string, request: ProofRequest): Promise<PublishedRoot>;
   createCore(): ProverCore;
-  /** Browser-wallet connector. */
-  injected: WalletConnector;
+  /**
+   * The wallet extensions in this browser, kept current. Calls back at once
+   * and whenever one announces itself; returns a stop function.
+   */
+  watchWallets(onChange: (wallets: WalletChoice[]) => void): () => void;
+  /**
+   * The address whose key made the signature, or null when that cannot be
+   * told (mock data). Throws when the signature is not an ordinary one.
+   */
+  signerOf(request: ProofRequest, signature: `0x${string}`): Promise<`0x${string}` | null>;
   /** Development-key connector; null unless a dev build was opened with `devkey=<64 hex>`. */
   dev: WalletConnector | null;
 }
@@ -51,7 +59,11 @@ export function getServices(search: string = globalThis.location?.search ?? ""):
       typedDataFor: mock.mockTypedData,
       readPublishedRoot: (_rpc, request) => mock.mockReadPublishedRoot(scenario, request),
       createCore: () => mock.createMockCore(scenario),
-      injected: mock.createMockWallet(),
+      watchWallets: (onChange) => {
+        onChange([{ key: "mock", name: "Browser wallet", icon: null, connector: mock.createMockWallet() }]);
+        return () => undefined;
+      },
+      signerOf: async () => null,
       dev,
     };
   }
@@ -73,7 +85,8 @@ export function getServices(search: string = globalThis.location?.search ?? ""):
         : core.readPublishedRoot(rpcUrl, request);
     },
     createCore: core.createProverCore,
-    injected: createInjectedConnector(),
+    watchWallets: (onChange) => watchWallets(onChange),
+    signerOf: core.signerAddressOf,
     dev,
   };
 }

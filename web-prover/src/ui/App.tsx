@@ -11,6 +11,7 @@ import {
   reducer,
   shouldLoadList,
   shouldReadRoot,
+  signFailureMessage,
   sourceIsSigned,
   stepOf,
   type State,
@@ -32,8 +33,10 @@ import {
   type TypedDataView,
 } from "./screens";
 import { getServices, type Services } from "./services";
+import type { WalletChoice } from "./wallet";
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
+class UnusableWalletError extends Error {}
 const named = (e: unknown, name: string) => e instanceof Error && e.name === name;
 const codeOf = (e: unknown) => (e && typeof e === "object" ? (e as { code?: unknown }).code : undefined);
 
@@ -59,6 +62,9 @@ export default function App() {
   }, [services]);
   const connectorRef = useRef<WalletConnector | null>(null);
   const [busy, setBusy] = useState(false);
+  // Listed from the moment the page opens; no wallet is asked for anything until one is picked.
+  const [wallets, setWallets] = useState<WalletChoice[]>([]);
+  useEffect(() => services.watchWallets(setWallets), [services]);
 
   // The exact object shown in the preview and handed to the wallet.
   const typedData = useMemo<TypedDataView>(() => {
@@ -250,15 +256,24 @@ export default function App() {
     dispatch({ type: "SIGN_START" });
     try {
       const signature = await c.signRequest(s.address, typedData.value);
-      if (!/^0x[0-9a-fA-F]{130}$/.test(signature)) throw new Error("bad signature");
+      // The proof needs a signature made by the wallet's own key. A smart-contract
+      // wallet returns something else, or a signature by a different key.
+      let signer: Hex | null;
+      try {
+        if (!/^0x[0-9a-fA-F]{130}$/.test(signature)) throw new Error("not a 65-byte signature");
+        signer = s.request ? await services.signerOf(s.request, signature as Hex) : null;
+      } catch {
+        throw new UnusableWalletError();
+      }
+      if (signer && signer !== s.address.toLowerCase()) throw new UnusableWalletError();
       dispatch({ type: "SIGNED", signature: signature as Hex });
     } catch (e) {
       dispatch({
         type: "SIGN_REJECTED",
-        message:
-          codeOf(e) === 4001
-            ? "You rejected the request in your wallet. Nothing was signed or sent. You can try again."
-            : "Your wallet did not sign the message. Nothing was sent. You can try again.",
+        message: signFailureMessage(
+          e instanceof UnusableWalletError ? "unusable" : named(e, "WrongNetworkError") ? "network" : codeOf(e) === 4001 ? "declined" : "other",
+          named(e, "WrongNetworkError") ? (e as { chainId: number }).chainId : undefined,
+        ),
       });
     }
   };
@@ -319,7 +334,8 @@ export default function App() {
             s={state}
             busy={busy}
             hasDevKey={services.dev !== null}
-            onInjected={() => void connectWith(services.injected)}
+            wallets={wallets}
+            onWallet={(w) => void connectWith(w.connector)}
             onDev={() => services.dev && void connectWith(services.dev)}
             onBack={() => dispatch({ type: "BACK_TO_REVIEW" })}
           />

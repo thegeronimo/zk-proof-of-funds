@@ -147,6 +147,16 @@ fn a_publisher_signs_a_policy_builds_two_lists_from_balances_and_withdraws_one()
     let shown = cmd(&["show", "--log", s(&log), "--publisher", &publisher, "--chain-id", &c]).unwrap();
     assert!(shown.contains("check 5: 2 wallets") && shown.contains("withdrawn"), "{shown}");
 
+    // The demonstration command adds one wallet to a copy and reads no balance.
+    let demo = dir.join("demo.bin");
+    cmd(&["demo-list", "--base", s(&list6), "--add", &addr(9), "--streak", "4", "--out", s(&demo)]).unwrap();
+    let demo_bytes = std::fs::read(&demo).unwrap();
+    let d = Snapshot::parse(&demo_bytes).unwrap();
+    assert_eq!((d.epoch, d.len()), (6, 3));
+    assert_eq!(d.entry(2), ([9u8; 20], 4));
+    assert_eq!(d.root_and_path(&[0; 20], 0).root, d.claimed_root);
+    assert!(cmd(&["demo-list", "--base", s(&list6), "--add", "0x1234", "--streak", "4", "--out", s(&demo)]).is_err());
+
     // Wrong chain on the RPC endpoint is refused before any balance is read.
     let other = serve(table, CHAIN + 1);
     let mut wrong = reader.to_vec();

@@ -4,6 +4,8 @@ import { WorkerProverCore } from "./client";
 import { readPublishedRootImpl } from "./chain";
 export { RootNotPublishedError } from "./chain";
 import { readSignedRootImpl } from "./signedlog";
+import { recoverSigner } from "./signer";
+import { toHex } from "./bytes";
 import { buildProverLinkImpl, digestOf as digestOfImpl, parseProverLinkImpl, typedDataFor as typedDataForImpl } from "./request";
 import type { Hex, ProofRequest, ProverCore, PublishedRoot } from "./types";
 
@@ -47,6 +49,11 @@ export function digestOf(request: ProofRequest): Hex {
  * party's nor the wallet's. Resolves with the entry; the caller compares it
  * with the request. Rejects if no entry exists for that epoch.
  */
+/** The address whose key made `signature` over the request. Throws if the signature is not a plain 65-byte one. */
+export async function signerAddressOf(request: ProofRequest, signature: Hex): Promise<Hex> {
+  return toHex((await recoverSigner(digestOfImpl(request), signature)).address).toLowerCase() as Hex;
+}
+
 export function readPublishedRoot(rpcUrl: string, request: ProofRequest): Promise<PublishedRoot> {
   return readPublishedRootImpl(rpcUrl, request);
 }

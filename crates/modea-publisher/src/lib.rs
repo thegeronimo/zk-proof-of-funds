@@ -40,6 +40,9 @@ zkpof-publish <command> [flags]
   withdraw   --log <file> --key-file <file> --chain-id <n> --policy-id <0x…> --epoch <n>
   show       --log <file> --publisher <0x address> --chain-id <n>
              Check the log and print what it says.
+  demo-list  --base <list file> --add <0x address> --streak <n> --out <list file>
+             DEMONSTRATIONS ONLY. Copy a list and put one wallet on it without
+             reading any balance, so a real wallet can be tried on a local setup.
 ";
 
 struct Args<'a>(&'a [String]);
@@ -351,6 +354,20 @@ pub fn run(args: &[String]) -> Result<String> {
             w.list(at, snap.policy_id, snap.epoch, root, snap.len() as u32, block.unwrap_or(0), at + life)?;
             write_log(&log, &w.entries)?;
             Ok(format!("check {} signed: {} wallets, root {}, good for {life} seconds\n", snap.epoch, snap.len(), h(&root)))
+        }
+        Some("demo-list") => {
+            let base = a.path("--base")?;
+            let bytes = std::fs::read(&base).with_context(|| format!("reading {}", base.display()))?;
+            let snap = Snapshot::parse(&bytes)?;
+            let address: [u8; 20] = unhex(a.need("--add")?, "--add")?;
+            let streak = u32::try_from(a.num("--streak")?).context("--streak is too large")?;
+            ensure!(streak > 0, "--streak must be at least 1");
+            let mut entries: BTreeMap<[u8; 20], u32> = (0..snap.len()).map(|i| snap.entry(i)).collect();
+            entries.insert(address, streak);
+            let set = SolventSet::from_entries(entries.into_iter().map(|(address, streak)| SolventEntry { address, streak }).collect());
+            let out = a.path("--out")?;
+            std::fs::write(&out, snapshot::encode(&snap.policy_id, snap.epoch, &set)).with_context(|| format!("writing {}", out.display()))?;
+            Ok(format!("demonstration list: {} wallets, no balance was read; root {}\nwrote {}\n", set.len(), h(&set.root()), out.display()))
         }
         Some("withdraw") => {
             let (log, mut w) = writer(&a)?;

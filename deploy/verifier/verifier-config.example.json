@@ -1,0 +1,21 @@
+{
+  "relying_party": "Demo Bank",
+  "chain_id": 1,
+  "oracle": "0x<the publisher key's address>",
+  "sqlite_path": "/data/verifier.sqlite",
+  "bind": "0.0.0.0:8787",
+  "list_source": "signed_log",
+  "log_url": "https://<your lists Worker address>/log.jsonl",
+  "log_cache_secs": 2,
+  "request_ttl_secs": 600,
+  "tiers": [
+    {
+      "action": "card-tier:gold",
+      "policy_id": "0x<policy id>",
+      "policy_config_hash": "0x<the fingerprint zkpof-publish policy printed>",
+      "min_streak": 1,
+      "min_provenance": "operator_asserted",
+      "grant_ttl_secs": 2592000
+    }
+  ]
+}

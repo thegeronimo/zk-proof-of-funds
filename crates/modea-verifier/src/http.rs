@@ -12,6 +12,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
 /// Identifies the logged-in customer account of a request. How a bank
@@ -36,6 +37,44 @@ impl Authenticator for DemoHeaderAuthenticator {
             .filter(|s| !s.is_empty())
             .map(str::to_owned)
             .ok_or(VerifyError::Unauthenticated)
+    }
+}
+
+/// Environment variable holding the secret the bank's own server sends with
+/// every customer-route call. Set it whenever the service can be reached by
+/// anything other than that server.
+pub const BACKEND_TOKEN_ENV: &str = "ZKPOF_MODEA_BACKEND_TOKEN";
+
+/// Accepts a call only if it carries `Authorization: Bearer <token>`, then
+/// takes the account from `x-account-id`. The token shows the call comes
+/// from the bank's own server, which is the one place that knows which
+/// customer is signed in. It does not authenticate customers itself.
+pub struct BackendTokenAuthenticator {
+    token_digest: [u8; 32],
+}
+
+impl BackendTokenAuthenticator {
+    /// `token` must be non-empty.
+    pub fn new(token: &str) -> Self {
+        assert!(!token.is_empty(), "a backend token must not be empty");
+        Self { token_digest: Sha256::digest(token.as_bytes()).into() }
+    }
+}
+
+impl Authenticator for BackendTokenAuthenticator {
+    fn authenticate(&self, headers: &HeaderMap) -> Result<String, VerifyError> {
+        let supplied = headers
+            .get(axum::http::header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.strip_prefix("Bearer "))
+            .ok_or(VerifyError::Unauthenticated)?;
+        // Compare digests, so the time taken does not show where the tokens differ.
+        let digest: [u8; 32] = Sha256::digest(supplied.as_bytes()).into();
+        let diff = digest.iter().zip(self.token_digest.iter()).fold(0u8, |acc, (a, b)| acc | (a ^ b));
+        if diff != 0 {
+            return Err(VerifyError::Unauthenticated);
+        }
+        DemoHeaderAuthenticator.authenticate(headers)
     }
 }
 

@@ -112,6 +112,8 @@ impl Env {
             list_source: ListSource::SignedLog,
             roots_file: String::new(),
             log_file: String::new(),
+            log_url: String::new(),
+            log_cache_secs: 0,
             request_ttl_secs: REQUEST_TTL,
             tiers: vec![tier(GOLD, Provenance::OperatorAsserted), tier(STRICT, Provenance::BalancesProven)],
             approved_statements: None,

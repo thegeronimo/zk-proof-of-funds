@@ -1,0 +1,7 @@
+# Cross-origin isolation: lets the prover use more than one thread. The same
+# two headers the Vite dev server sets (web-prover/vite.config.ts).
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer

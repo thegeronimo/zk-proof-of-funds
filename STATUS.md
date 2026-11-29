@@ -96,6 +96,8 @@ Added 2026-11-19. A prototype, not a product. Plan and findings:
 | Wallet picker: lists each installed extension (EIP-6963), asks the wallet to change network when it must, refuses a wallet that cannot sign with its own key | ✅ Tested with stand-ins | `web-prover/src/ui/wallet.test.ts`; once by hand in Chromium with two stand-in wallets announced from the page console, through to "Confirmed" |
 | A real wallet extension (MetaMask, Rabby), hardware wallets | ❌ **NOT tested** | No real wallet has signed. To try one: `run.mjs --signed --wallet <address> --chain-id 1` |
 | WalletConnect and phone wallets | ❌ Not built | |
+| Hosted layout (Cloudflare Workers for the log, lists, prover page, demo bank and console; verifier reading the log by URL and requiring a backend token) | ✅ Run locally, by hand, once | `deploy/README.md`. Worker tests in `deploy/cloudflare/*/test`, verifier tests in `crates/modea-verifier/tests/hosted.rs`; one browser run through local Workers to "Confirmed", then a withdrawal refused |
+| The same, deployed to Cloudflare; the verifier server image; a tunnel to the verifier | ❌ **NOT done** | Needs a Cloudflare sign-in. The image has never been built |
 | Safari, Firefox, any phone, any in-app browser | ❌ **NOT tested** | |
 | Peak memory in the browser | ❌ **NOT measured** | |
 | The 44,000-character return link in browsers other than Chromium | ❌ **NOT tested** | |

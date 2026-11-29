@@ -21,8 +21,8 @@ pub use config::{
     ToolchainIdentity, PROOF_SYSTEM,
 };
 pub use error::VerifyError;
-pub use http::{router, AppState, Authenticator, DemoHeaderAuthenticator};
-pub use roots::{ListClock, RootRecord, RootSource, SignedLogRootSource, StaticRootSource, StaticRoots};
+pub use http::{router, AppState, Authenticator, BackendTokenAuthenticator, DemoHeaderAuthenticator, BACKEND_TOKEN_ENV};
+pub use roots::{HttpListLog, ListClock, RootRecord, RootSource, SignedLogRootSource, StaticRootSource, StaticRoots};
 pub use service::{account_field, Clock, GrantView, IssuedRequest, Submission, SystemClock, Verifier};
 pub use staff::{staff_router, NewRequirement, STAFF_TOKEN_ENV};
 pub use store::{Attempt, CheckRow, Grant, Store, StoredRequest, StoredRequirement};

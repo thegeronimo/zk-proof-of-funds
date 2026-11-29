@@ -135,6 +135,10 @@ pub enum ListSource {
     SignedLog,
 }
 
+fn default_log_cache_secs() -> u64 {
+    2
+}
+
 /// The JSON config file of the binary; the library uses the non-I/O fields.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -158,6 +162,14 @@ pub struct Config {
     /// then the address of the publisher's key, not a contract.
     #[serde(default)]
     pub log_file: String,
+    /// `list_source = signed_log`: the publisher's log at a web address,
+    /// instead of `log_file`. Exactly one of the two is set.
+    #[serde(default)]
+    pub log_url: String,
+    /// How long one download of `log_url` is reused, in seconds. This is the
+    /// longest a withdrawal can go unnoticed. Default 2; 0 downloads every time.
+    #[serde(default = "default_log_cache_secs")]
+    pub log_cache_secs: u64,
     /// Lifetime of an issued challenge.
     pub request_ttl_secs: u64,
     pub tiers: Vec<TierConfig>,

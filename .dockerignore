@@ -1,0 +1,12 @@
+# Keep build output, installed packages and local keys/tokens out of image builds.
+target
+**/target
+**/node_modules
+**/dist
+**/.cloudflare
+**/.wrangler
+**/.dev.vars*
+**/*.secrets.env
+web-prover/dev/.run
+.git
+.claude

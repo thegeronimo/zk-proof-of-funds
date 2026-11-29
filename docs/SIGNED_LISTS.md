@@ -146,6 +146,11 @@ In the verifier's config file:
 }
 ```
 
+The log can also be read from a web address: set `log_url` instead of
+`log_file` (see [deploy/README.md](../deploy/README.md)). A download is reused
+for `log_cache_secs` (default 2), and a failed download refuses everything
+rather than falling back to an older copy.
+
 The verifier re-reads and re-checks the whole log on every request and every
 proof, and refuses to start on a log that does not verify. If a later reading
 no longer contains what it read before, it refuses everything (`internal`)
@@ -193,8 +198,10 @@ not yet been done with a real wallet.
 
 ## Not done
 
-- **No real log service.** A file, served by the demo bank. Split views are
-  not detected.
+- **No real log service.** A file, or a file behind a web address. Split
+  views are not detected.
+- **Hosting is run locally only.** The Cloudflare layout in `deploy/` has
+  never been deployed.
 - **The verifier's memory of the log is per process.**
 - **The whole log is re-checked on every read**, several times per request.
   Fine for a short log; a long one needs a cache.

@@ -42,6 +42,13 @@ account comes from an `Authenticator` (`src/http.rs`). The demo binary uses
 not authentication. The request's 32-byte `account` field is
 `SHA-256(account id)`.
 
+Set `ZKPOF_MODEA_BACKEND_TOKEN` whenever the service can be reached by
+anything other than the bank's own server. The customer routes then refuse
+any call without `Authorization: Bearer <that token>`
+(`BackendTokenAuthenticator`); the account still comes from `x-account-id`,
+which only the bank's server is in a position to know. Without the variable,
+anyone who can reach the port can act as any account.
+
 | Endpoint | Body | Success |
 |---|---|---|
 | `POST /v1/requests` | `{"action": "card-tier:gold"}` | `{"request": ProofRequest, "typedData": <eth_signTypedData_v4 payload>, "digest": "0x…", "statementVersion": 1, "proofSystem": "ultra_honk_zk"}` |
@@ -99,11 +106,16 @@ start.
 
 ## Lists from a signed log
 
-Set `"list_source": "signed_log"` and `"log_file"` in the config, and put the
+Set `"list_source": "signed_log"` and either `"log_file"` (a local file) or
+`"log_url"` (a web address, read by `HttpListLog`) in the config, and put the
 publisher key's address in `"oracle"`. The service then reads lists from a
 publisher-signed log (`SignedLogRootSource`) instead of the roots file. Every
 check below is unchanged; three things differ:
 
+- With `log_url`, one download is reused for `log_cache_secs` (default 2):
+  that is the longest a withdrawal can go unnoticed. A download that fails,
+  times out or exceeds 16 MiB refuses the request; the service never falls
+  back to an older copy. The log's host must be up before the service starts.
 - `valid_until` is unix seconds, compared with the service clock. The staff
   overview reports `"listClock": "unix"`.
 - Every list is `operator_asserted`.

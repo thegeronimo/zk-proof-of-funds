@@ -3,8 +3,10 @@
 use crate::config::{hexbytes, Provenance};
 use crate::service::Clock;
 use serde::{Deserialize, Serialize};
+use std::io::Read;
 use std::sync::{Arc, Mutex, RwLock};
-use zk_pof_modea_core::signed_log::{verify_log, ListLog, ListState, LogState, PolicyDoc};
+use std::time::{Duration, Instant};
+use zk_pof_modea_core::signed_log::{parse_log, verify_log, Entry, ListLog, ListState, LogState, PolicyDoc};
 
 /// What `valid_until` and [`RootSource::head_block`] count in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -235,5 +237,80 @@ impl RootSource for SignedLogRootSource {
 
     fn policy_doc(&self, policy_id: &[u8; 32]) -> anyhow::Result<Option<PolicyDoc>> {
         Ok(self.load()?.policies.get(policy_id).cloned())
+    }
+}
+
+/// The largest log this service will download.
+pub const MAX_LOG_BYTES: u64 = 16 * 1024 * 1024;
+
+/// A publisher's log read from a web address (any static host).
+///
+/// The host is not trusted for what the log says: every entry is checked
+/// against the publisher's key by [`SignedLogRootSource`]. The host can only
+/// withhold: serve an old copy, or nothing. So this fails closed. A download
+/// that fails, times out or is too large is an error, and a copy is reused
+/// for at most `cache`, after which a failing host means every request is
+/// refused. Serving a stale copy for longer would let whoever can block the
+/// host hide a withdrawal. A cut-short copy is caught by the source, which
+/// remembers what it has read.
+pub struct HttpListLog {
+    url: String,
+    cache: Duration,
+    agent: ureq::Agent,
+    last: Mutex<Option<(Instant, Vec<Entry>)>>,
+}
+
+impl HttpListLog {
+    pub fn new(url: &str, cache: Duration) -> anyhow::Result<Self> {
+        anyhow::ensure!(
+            url.starts_with("https://") || url.starts_with("http://"),
+            "log_url must start with https:// (or http:// for a local address)"
+        );
+        let agent = ureq::AgentBuilder::new()
+            .timeout_connect(Duration::from_secs(3))
+            .timeout(Duration::from_secs(8))
+            .redirects(0)
+            // No kept-open connections: a host that closed an idle one would
+            // turn the next read into a reset, and so into a refusal.
+            .max_idle_connections(0)
+            .build();
+        Ok(Self { url: url.to_string(), cache, agent, last: Mutex::new(None) })
+    }
+
+    fn download(&self) -> anyhow::Result<Vec<Entry>> {
+        let get = || self.agent.get(&self.url).set("cache-control", "no-cache").call();
+        // One more try on a connection-level failure (not on an HTTP status):
+        // a single dropped connection should not refuse a customer. A second
+        // failure does.
+        let resp = match get() {
+            Err(ureq::Error::Transport(_)) => get(),
+            other => other,
+        }
+        .map_err(|e| anyhow::anyhow!("downloading the list log failed: {e}"))?;
+        anyhow::ensure!(resp.status() == 200, "the list log host answered {}", resp.status());
+        let mut text = String::new();
+        resp.into_reader()
+            .take(MAX_LOG_BYTES + 1)
+            .read_to_string(&mut text)
+            .map_err(|e| anyhow::anyhow!("reading the list log failed: {e}"))?;
+        anyhow::ensure!(text.len() as u64 <= MAX_LOG_BYTES, "the list log is larger than {MAX_LOG_BYTES} bytes");
+        parse_log(&text)
+    }
+}
+
+impl ListLog for HttpListLog {
+    fn read(&self) -> anyhow::Result<Vec<Entry>> {
+        // Held across the download: concurrent callers wait for one fetch
+        // instead of each making their own.
+        let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((at, entries)) = last.as_ref() {
+            if at.elapsed() < self.cache {
+                return Ok(entries.clone());
+            }
+        }
+        *last = None;
+        let entries = self.download()?;
+        *last = Some((Instant::now(), entries.clone()));
+        Ok(entries)
     }
 }

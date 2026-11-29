@@ -57,7 +57,7 @@ export function signedArgs(args) {
   return { wallet: val("--wallet"), chainId: chain === null ? null : Number(chain) };
 }
 
-export function setup({ fixtureDir, fresh = false, signed = false, wallet = null, chainId = null } = {}) {
+export function setup({ fixtureDir, fresh = false, signed = false, wallet = null, chainId = null, logUrl = null } = {}) {
   if (!signed && (wallet || chainId)) throw new Error("--wallet and --chain-id need --signed");
   if (wallet && !/^0x[0-9a-fA-F]{40}$/.test(wallet)) throw new Error("--wallet must be a 0x address (20 bytes). Never pass a key.");
   if (chainId !== null && !(Number.isSafeInteger(chainId) && chainId > 0)) throw new Error("--chain-id must be a positive number");
@@ -108,7 +108,9 @@ export function setup({ fixtureDir, fresh = false, signed = false, wallet = null
     // The source address is the publisher key's; lists are the publisher's word.
     config.oracle = signedState.publisher;
     config.list_source = "signed_log";
-    config.log_file = LIST_LOG_FILE;
+    // `logUrl`: the verifier downloads the log from a web address, as a hosted one does.
+    if (logUrl) config.log_url = logUrl;
+    else config.log_file = LIST_LOG_FILE;
     delete config.roots_file;
     config.tiers[0].policy_config_hash = signedState.fingerprint;
     config.tiers[0].min_provenance = "operator_asserted";

@@ -87,10 +87,11 @@ async function startProve(cfg) {
       return;
     }
     const r = b64urlEncode(JSON.stringify(issued.body.request));
-    const list = encodeURIComponent(location.origin + "/snapshot.bin");
+    // Where the list file is: the bank's server says (a hosted setup), else this server's own copy.
+    const list = encodeURIComponent(cfg.listUrl || location.origin + "/snapshot.bin");
     const ret = encodeURIComponent(location.origin + location.pathname);
     let url = new URL(cfg.proverUrl);
-    if (devMode) {
+    if (devMode && cfg.devKeyAvailable) {
       // DEVELOPMENT ONLY: hand the fixture's development key to the prover page.
       const key = await fetch("/dev/dev-key").then((x) => (x.ok ? x.text() : ""));
       if (key) url.search = `?devkey=${encodeURIComponent(key.trim())}`;

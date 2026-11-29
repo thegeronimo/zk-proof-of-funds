@@ -131,6 +131,7 @@ Running the agent, contracts and front end locally is covered step by step in
 | [USER_GUIDE.md](USER_GUIDE.md) | You are running, operating, or integrating the system |
 | [docs/POLICY_CONSOLE.md](docs/POLICY_CONSOLE.md) | You create or manage policies as the registry owner |
 | [docs/SIGNED_LISTS.md](docs/SIGNED_LISTS.md) | You want the bank flow with no contract: a publisher signs policies and lists into a log |
+| [deploy/README.md](deploy/README.md) | You want to host the signed-lists version: Cloudflare Workers plus a verifier, or the same layout on your own machine |
 | [docs/BANK_CONSOLE.md](docs/BANK_CONSOLE.md) | You are a bank or other relying party: what customers must prove, and what came of each proof |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | You need the V1 monitored model |
 | [EXECUTION_PLAN.md](EXECUTION_PLAN.md) | You want phase-by-phase history and the roadmap |

@@ -46,6 +46,19 @@ command uses `VITE_ALLOWED_PUBLISHERS` instead of the RPC variables. It also
 prints a command that withdraws the list while everything is running. See
 [docs/SIGNED_LISTS.md](../../docs/SIGNED_LISTS.md).
 
+## Guided walkthrough (every role, real balances)
+
+```bash
+node web-prover/dev/walkthrough.mjs --wallet <0x your address>
+```
+
+Plays the publisher, the bank's staff and the customer in turn, stopping at
+each change of role. The list is built from balances read from a chain node
+(`--rpc-url`, default a public Ethereum node), so a wallet below the minimum
+is left off. Also starts the prover page and the staff console (port 5194);
+needs `npm install` in `web-prover/` and `web/`. Flags and what has been
+tested: [docs/SIGNED_LISTS.md](../../docs/SIGNED_LISTS.md).
+
 ## Ports and what each piece stands in for
 
 | Port | Piece | Production equivalent |

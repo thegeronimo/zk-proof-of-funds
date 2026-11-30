@@ -94,7 +94,7 @@ Added 2026-11-19. A prototype, not a product. Plan and findings:
 | Full round trip in a browser: bank → prover page → proof → bank grants | ✅ Done once, by hand | Chromium, development key as the wallet, demo bank in `web-prover/dev/` in front of the real verifier |
 | Desktop browser speed | ✅ Measured in one browser | About 3.5 s to prove with threads, 17 s without. [docs/PERFORMANCE.md](docs/PERFORMANCE.md) |
 | Wallet picker: lists each installed extension (EIP-6963), asks the wallet to change network when it must, refuses a wallet that cannot sign with its own key | ✅ Tested with stand-ins | `web-prover/src/ui/wallet.test.ts`; once by hand in Chromium with two stand-in wallets announced from the page console, through to "Confirmed" |
-| A real wallet extension (MetaMask, Rabby), hardware wallets | ❌ **NOT tested** | No real wallet has signed. To try one: `run.mjs --signed --wallet <address> --chain-id 1` |
+| A real wallet extension (MetaMask, Rabby), hardware wallets | ❌ **NOT tested** | No real wallet has signed. To try one with a real balance check: `node web-prover/dev/walkthrough.mjs --wallet <address>` |
 | WalletConnect and phone wallets | ❌ Not built | |
 | Hosted layout (Cloudflare Workers for the log, lists, prover page, demo bank and console; verifier reading the log by URL and requiring a backend token) | ✅ Run locally, by hand, once | `deploy/README.md`. Worker tests in `deploy/cloudflare/*/test`, verifier tests in `crates/modea-verifier/tests/hosted.rs`; one browser run through local Workers to "Confirmed", then a withdrawal refused |
 | The same, deployed to Cloudflare; the verifier server image; a tunnel to the verifier | ❌ **NOT done** | Needs a Cloudflare sign-in. The image has never been built |
@@ -130,7 +130,8 @@ prover check the log instead of the contracts. Details and limits:
 |---|---|
 | Log format and rules (`crates/modea-core/src/signed_log.rs`) | Unit-tested; Rust and TypeScript agree on a committed vector |
 | Verifier reading a signed log | Tested with one real proof, plus expiry, withdrawal, a shortened log and an edited log |
-| Publisher tool (`zkpof-publish`) | Tested against a stand-in balance server, not a real chain |
+| Publisher tool (`zkpof-publish`) | Automated tests use a stand-in balance server. `build-list` also run by hand against Ethereum mainnet (native coin and one token, eight well-known addresses) |
+| Guided walkthrough (`web-prover/dev/walkthrough.mjs`) | Every role on one machine, list built from balances read from a chain node. Run in a browser against a local chain with the development key: requirement added, proof made and confirmed, list withdrawn, next request refused. Not with a real wallet holding a real balance |
 | Browser prover | Tried by hand once on the local harness: proof made, sent, confirmed; then list withdrawn and the next request refused |
 | Bank console | Shows time-based expiry and the policy's meaning from the log. Two pages looked at by hand (requirements, new requirement); check detail and integrate not opened in this mode |
 

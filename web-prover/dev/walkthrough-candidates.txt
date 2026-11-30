@@ -1,0 +1,12 @@
+# Other names for the walkthrough's list. Well-known public addresses on
+# Ethereum mainnet, so the list holds more than the one wallet being tried.
+# Nobody here takes part: each is only looked up, like any candidate.
+# One 0x address per line; text after the address is a label and is ignored.
+# Replace this file (--candidates <file>) with a holder export to use real candidates.
+0xd8da6bf26964af9d7eed9e03e53415d37aa96045 vitalik.eth
+0xbe0eb53f46cd790cd13851d5eff43d12404d33e8 Binance 7
+0xf977814e90da44bfa03b6295a0616a897441acec Binance 8
+0x28c6c06298d514db089934071355e5743bf21d60 Binance 14
+0x00000000219ab540356cbb839cbe05303d7705fa Beacon deposit contract
+0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2 Wrapped Ether contract
+0x000000000000000000000000000000000000dead Burn address

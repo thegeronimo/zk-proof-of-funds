@@ -130,8 +130,11 @@ cargo build --release -p zk-pof-modea-publisher
 | `demo-list` | Demonstrations only. Copies a list and adds one wallet to it without reading any balance, so a real wallet can be tried on a local setup |
 
 `build-list` only looks at the candidates it is given, and trusts the RPC
-endpoint for the balances. It has been tested against a stand-in server, not
-against a real chain.
+endpoint for the balances. It prints what it read for each candidate. It has
+been run against Ethereum mainnet through a public node, for the native coin
+and for one ERC-20 token, with a handful of well-known addresses; it makes
+one request per candidate, so a long candidates file needs a node that allows
+that.
 
 ## Bank: pointing the verifier at a log
 
@@ -196,6 +199,53 @@ key. No balance is read: the address is simply added (`zkpof-publish
 demo-list`), so this shows the wallet flow and nothing about funds. This has
 not yet been done with a real wallet.
 
+## Guided walkthrough: every role, real balances
+
+```bash
+node web-prover/dev/walkthrough.mjs --wallet <0x your address>
+```
+
+One person plays the publisher, the bank's staff and the customer in turn.
+The script stops at each change of role and says what to do and what to look
+for:
+
+1. Publisher: make a key, sign the rule, look up balances, sign the list.
+2. Bank staff: set the requirement in the console.
+3. Customer: sign in a browser wallet and make the proof.
+4. Bank staff: read the check, and see what the bank did not learn.
+5. Publisher: withdraw the list.
+6. Customer: get refused.
+
+Here the list is built from real balances. `build-list` reads your wallet and
+the addresses in `web-prover/dev/walkthrough-candidates.txt` from a chain
+node, and only those at or above the minimum go on the list. A wallet that
+holds too little is told so, and the walkthrough stops: it could not make a
+proof.
+
+| Flag | Default |
+|---|---|
+| `--rpc-url` | A public Ethereum node. It sees every address looked up, yours included |
+| `--chain-id` | 1 |
+| `--token` | None: the chain's own coin |
+| `--threshold` | 1000000000000000 smallest units (0.001 ETH) |
+| `--candidates` | `web-prover/dev/walkthrough-candidates.txt` |
+
+It needs `npm install` done in `web-prover/` and `web/`, and ports 8787,
+5184, 5183 and 5194 free. It starts the verifier with no requirements, the
+demo bank, the prover page and the staff console, and stops them at the end.
+
+The default candidates are a few well-known public addresses, so the list is
+short and the prover page warns that privacy is weaker than usual. A real
+publisher would use a holder export here; that is not built.
+
+Tested against a local chain (`anvil --chain-id 1`) with funded test
+addresses and the fixture's development key (`--dev-key`), in a browser: the
+requirement added in the console, the proof made in the browser against the
+three-wallet list and confirmed, the check read in the console, the list
+withdrawn, and the next request refused. The wallet-below-the-minimum stop
+was tried against Ethereum mainnet with a public address. Not yet done with a
+real wallet holding a real balance.
+
 ## Not done
 
 - **No real log service.** A file, or a file behind a web address. Split
@@ -209,7 +259,8 @@ not yet been done with a real wallet.
   tool; the policy console still writes to the registry contract only.
 - **The desktop prover (`zkpof-prove`) cannot check a signed log.** Only the
   browser prover can.
-- **`build-list` has not been run against a real chain.**
+- **No holder export.** `build-list` checks the candidates it is given;
+  finding every holder of an asset needs an indexer.
 - **No automated browser test** of the signed flow.
 - **The publisher key is a plain file.** No hardware key, no rotation. A new
   key is a new source address, so every bank and prover build must be

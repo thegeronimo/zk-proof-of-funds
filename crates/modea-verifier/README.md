@@ -31,7 +31,8 @@ Config (`config.example.json`): `relying_party`, `chain_id`, `oracle`,
 (`action`, `policy_id`, `policy_config_hash`, `min_streak`, `min_provenance`
 = `operator_asserted` | `balances_proven` | `range_scan_proven`,
 `grant_ttl_secs`), and optionally `approved_statements` to override the
-compiled-in table. Roots file (`roots.example.json`): `head_block` and
+compiled-in table. `tiers` may be empty: staff then add the first
+requirement through the staff API. Roots file (`roots.example.json`): `head_block` and
 `roots[]` of `RootRecord`.
 
 ## API

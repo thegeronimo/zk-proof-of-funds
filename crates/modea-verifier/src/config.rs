@@ -190,7 +190,7 @@ impl Config {
     pub fn validate(&self) -> anyhow::Result<()> {
         anyhow::ensure!(!self.relying_party.is_empty(), "relying_party is empty");
         anyhow::ensure!(self.request_ttl_secs > 0, "request_ttl_secs must be positive");
-        anyhow::ensure!(!self.tiers.is_empty(), "no tiers configured");
+        // No tiers is allowed: staff can add requirements while it runs.
         let mut seen = std::collections::BTreeSet::new();
         for t in &self.tiers {
             anyhow::ensure!(!t.action.is_empty(), "tier with empty action");

@@ -33,7 +33,8 @@ zkpof-publish <command> [flags]
              --rpc-url <url> --block <n> --candidates <file> --out <list file>
              [--prev-list <list file>]
              Read each candidate's balance at the block and write the list of those
-             at or above the policy's minimum. Signs nothing.
+             at or above the policy's minimum. Signs nothing. The candidates file
+             has one 0x address per line; text after the address is ignored.
   list       --log <file> --key-file <file> --chain-id <n> --list-file <file>
              --valid-for-secs <n> [--block <n>]
              Sign a list file's root into the log.
@@ -166,6 +167,14 @@ impl Balance {
     pub fn at_least(&self, threshold: u128) -> bool {
         // Anything in the top 128 bits is above every u128.
         self.0[..16].iter().any(|b| *b != 0) || u128::from_be_bytes(self.0[16..].try_into().unwrap()) >= threshold
+    }
+
+    /// In the asset's smallest unit, or "more than 2^128" for the rare giant.
+    pub fn decimal(&self) -> String {
+        if self.0[..16].iter().any(|b| *b != 0) {
+            return "more than 2^128".into();
+        }
+        u128::from_be_bytes(self.0[16..].try_into().unwrap()).to_string()
     }
 
     /// From a JSON-RPC quantity (`0x…`, any length up to 32 bytes).
@@ -305,11 +314,17 @@ pub fn run(args: &[String]) -> Result<String> {
             let text = std::fs::read_to_string(&cand).with_context(|| format!("reading {}", cand.display()))?;
             let mut balances = BTreeMap::new();
             for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
-                let address: [u8; 20] = unhex(line, "candidate address")?;
+                // Anything after the address is a label for people.
+                let address: [u8; 20] = unhex(line.split_whitespace().next().unwrap_or(line), "candidate address")?;
                 balances.insert(address, read_balance(url, &policy.token_address, &address, block)?);
             }
 
+            // One line per candidate, so the publisher sees what was read.
             let mut note = String::new();
+            for (address, balance) in &balances {
+                let verdict = if balance.at_least(policy.threshold_wei) { "on the list" } else { "below the minimum" };
+                note += &format!("  {} holds {}: {verdict}\n", h(address), balance.decimal());
+            }
             let prev_bytes = a.get("--prev-list").map(std::fs::read).transpose().context("reading --prev-list")?;
             let prev = match &prev_bytes {
                 None => None,
@@ -319,7 +334,7 @@ pub fn run(args: &[String]) -> Result<String> {
                     if epoch > 0 && snap.epoch == epoch - 1 {
                         Some(streaks)
                     } else {
-                        note = format!(
+                        note += &format!(
                             "note: --prev-list is check {}, not the one before check {epoch}; every streak starts again at 1\n",
                             snap.epoch
                         );

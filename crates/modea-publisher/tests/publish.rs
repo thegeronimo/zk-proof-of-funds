@@ -112,11 +112,14 @@ fn a_publisher_signs_a_policy_builds_two_lists_from_balances_and_withdraws_one()
         t.insert((1600, addr(3)), u128::MAX);
     }
     let url = serve(table.clone(), CHAIN);
-    std::fs::write(&cands, format!("# candidates\n{}\n{}\n{}\n{}\n", addr(1), addr(2), addr(3), addr(4))).unwrap();
+    std::fs::write(&cands, format!("# candidates\n{} a label is ignored\n{}\n{}\n{}\n", addr(1), addr(2), addr(3), addr(4))).unwrap();
     let reader = ["--log", s(&log), "--publisher", &publisher, "--chain-id", &c, "--policy-id", POLICY, "--rpc-url", &url, "--candidates", s(&cands)];
 
     let out = cmd(&[&["build-list"], &reader[..], &["--block", "1500", "--out", s(&list5)]].concat()).unwrap();
     assert!(out.contains("check 5 at block 1500: 2 of 4 candidates qualify"), "{out}");
+    // One line per candidate; the walkthrough script reads these.
+    assert!(out.contains(&format!("{} holds 1000: on the list", addr(1))), "{out}");
+    assert!(out.contains(&format!("{} holds 999: below the minimum", addr(3))), "{out}");
     cmd(&[&["list"], &signer[..], &["--list-file", s(&list5), "--valid-for-secs", "3600", "--block", "1500"]].concat()).unwrap();
 
     let out = cmd(&[&["build-list"], &reader[..], &["--block", "1600", "--out", s(&list6), "--prev-list", s(&list5)]].concat()).unwrap();

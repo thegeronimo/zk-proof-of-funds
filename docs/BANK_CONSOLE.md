@@ -86,6 +86,11 @@ In `crates/modea-verifier` (details in its README):
   page cannot decode, which is never posted. A cut-short return link is the
   likeliest of these, and staff see that customer as waiting, then as never
   completed, not as refused.
+- **A log of customers turned away.** When the service refuses to issue a
+  request (the list was withdrawn or has expired, for example) there is no
+  check to show, so the Checks page lists these apart: account reference,
+  requirement, reason and time. Each requirement's card counts them. A
+  request for a code that is not a requirement is not recorded.
 - **Requirements staff can add and remove**, stored in the database beside
   the ones in the configuration file. The two verification call sites look a
   requirement up in both places; the order of checks is unchanged.

@@ -57,7 +57,16 @@ export interface Requirement {
   minProvenance: ProvenanceCode;
   grantTtlSecs: number;
   list: { latest: ListRecord | null; problem: string | null };
-  counts: { issued: number; confirmed: number; refused: number };
+  counts: { issued: number; confirmed: number; refused: number; turnedAway: number };
+}
+
+/** A customer the verifier refused to issue a request to. No check exists for it. */
+export interface TurnedAway {
+  accountRef: string;
+  action: string;
+  /** An outcome code, such as `root_revoked`. */
+  reason: string;
+  at: number;
 }
 
 export type CheckStatus = "confirmed" | "refused" | "waiting" | "expired";

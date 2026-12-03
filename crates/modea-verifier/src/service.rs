@@ -142,6 +142,24 @@ impl Verifier {
 
     /// Issue a one-time proof request to an authenticated account.
     pub fn issue_request(&self, account_id: &str, action: &str) -> Result<IssuedRequest, VerifyError> {
+        let result = self.issue_inner(account_id, action);
+        // A refusal here leaves no challenge, so keep it for the staff log:
+        // which account reference, which requirement, why and when. Only for
+        // a requirement that exists, so the action is never caller-chosen
+        // text. A failure to record never changes the outcome.
+        if let Err(e) = &result {
+            if !matches!(e, VerifyError::Unauthenticated | VerifyError::UnknownAction) {
+                if let Err(e2) =
+                    self.store.record_turned_away(&account_field(account_id), action, e.code(), self.clock.now_unix())
+                {
+                    tracing::error!(detail = ?e2, "could not record the refused request");
+                }
+            }
+        }
+        result
+    }
+
+    fn issue_inner(&self, account_id: &str, action: &str) -> Result<IssuedRequest, VerifyError> {
         if account_id.is_empty() {
             return Err(VerifyError::Unauthenticated);
         }

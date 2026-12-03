@@ -8,7 +8,7 @@
 
 import { createContext, useContext } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Check, CheckDetail, ListRecord, NewRequirement, Overview, Requirement } from "./bankModel";
+import type { Check, CheckDetail, ListRecord, NewRequirement, Overview, Requirement, TurnedAway } from "./bankModel";
 
 /**
  * Where the verifier is. In development the Vite server forwards `/bank-api`
@@ -122,7 +122,7 @@ export const usePolicies = () =>
   useStaffQuery<{ policies: ListRecord[]; headBlock: number }>(["policies"], "/policies");
 
 export const useChecks = () =>
-  useStaffQuery<{ checks: Check[]; now: number }>(["checks"], "/checks?limit=200", 5_000);
+  useStaffQuery<{ checks: Check[]; turnedAway: TurnedAway[]; now: number }>(["checks"], "/checks?limit=200", 5_000);
 
 export const useCheck = (challenge: string) =>
   useStaffQuery<CheckDetail>(["check", challenge], `/checks/${encodeURIComponent(challenge)}`, 5_000);

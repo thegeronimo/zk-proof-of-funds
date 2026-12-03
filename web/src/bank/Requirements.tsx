@@ -42,7 +42,10 @@ function RequirementCard({ req, overview }: { req: Requirement; overview: Overvi
           <span className="pc-stat-value">{latest ? `Check ${groupDigits(latest.epoch)}` : "None"}</span>
           {latest && (
             <span className="pc-list-sub">
-              {evidenceShort(latest.provenance)}, {listLife(latest, overview.headBlock, overview.chainId, overview.listClock)}
+              {evidenceShort(latest.provenance)},{" "}
+              {latest.revoked
+                ? "withdrawn"
+                : listLife(latest, overview.headBlock, overview.chainId, overview.listClock)}
             </span>
           )}
         </div>
@@ -52,6 +55,9 @@ function RequirementCard({ req, overview }: { req: Requirement; overview: Overvi
           <span className="pc-list-sub">
             {groupDigits(req.counts.confirmed)} confirmed, {groupDigits(req.counts.refused)} refused
           </span>
+          {req.counts.turnedAway > 0 && (
+            <span className="pc-list-sub">{groupDigits(req.counts.turnedAway)} turned away before being asked</span>
+          )}
         </div>
       </div>
       <details>

@@ -36,7 +36,7 @@ const WHY = {
   proof_invalid: "The proof did not check out.",
   proof_malformed: "What came back was not a complete proof. The link may have been cut short.",
   public_inputs_mismatch: "The proof was made for different details than the ones we asked about.",
-  unknown_action: "This offer is no longer available.",
+  unknown_action: "This offer is not available right now.",
   internal: "Something went wrong on our side. Please try again.",
 };
 function refused(code, fallback) {

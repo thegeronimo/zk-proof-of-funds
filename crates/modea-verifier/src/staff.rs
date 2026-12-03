@@ -178,6 +178,7 @@ impl Verifier {
     pub fn staff_requirements(&self) -> Result<Value, VerifyError> {
         let now = self.clock.now_unix();
         let rows = self.store.checks(COUNT_WINDOW)?;
+        let away = self.store.turned_away(COUNT_WINDOW)?;
         let mut list = Vec::new();
         for (tier, stored) in self.all_requirements() {
             let (mut issued, mut confirmed, mut refused) = (0u32, 0u32, 0u32);
@@ -195,7 +196,11 @@ impl Verifier {
             o.insert("source".into(), json!(if stored.is_some() { "staff" } else { "config" }));
             o.insert("createdAt".into(), json!(stored.as_ref().map(|s| s.created_at)));
             o.insert("list".into(), self.list_state(&tier)?);
-            o.insert("counts".into(), json!({ "issued": issued, "confirmed": confirmed, "refused": refused }));
+            let turned_away = away.iter().filter(|t| t.action == tier.action).count();
+            o.insert(
+                "counts".into(),
+                json!({ "issued": issued, "confirmed": confirmed, "refused": refused, "turnedAway": turned_away }),
+            );
             list.push(v);
         }
         Ok(json!({ "requirements": list, "countedOver": COUNT_WINDOW }))
@@ -290,7 +295,15 @@ impl Verifier {
         let now = self.clock.now_unix();
         let rows = self.store.checks(limit.clamp(1, MAX_CHECKS))?;
         let list: Vec<Value> = rows.iter().map(|r| self.check_json(r, now)).collect();
-        Ok(json!({ "checks": list, "now": now }))
+        // Customers refused a request: there is no challenge, so these are
+        // not checks and are listed apart.
+        let away: Vec<Value> = self
+            .store
+            .turned_away(limit.clamp(1, MAX_CHECKS))?
+            .iter()
+            .map(|t| json!({ "accountRef": format!("0x{}", t.account), "action": t.action, "reason": t.reason, "at": t.at }))
+            .collect();
+        Ok(json!({ "checks": list, "turnedAway": away, "now": now }))
     }
 
     pub fn staff_check(&self, challenge: &[u8; 32]) -> Result<Value, VerifyError> {

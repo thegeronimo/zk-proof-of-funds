@@ -50,6 +50,7 @@ export function ChecksPage() {
   if (!checks.data) return <Loading what="checks" />;
   const { now } = checks.data;
   const all = checks.data.checks;
+  const away = checks.data.turnedAway ?? [];
   const shown = filter === "all" ? all : all.filter((c) => c.status === filter);
   const labelOf = (action: string) =>
     requirements.data?.requirements.find((r) => r.action === action)?.label ?? action;
@@ -131,12 +132,48 @@ export function ChecksPage() {
         </section>
       )}
 
+      {away.length > 0 && (
+        <section className="pc-card tight" aria-labelledby="bk-away">
+          <h2 id="bk-away" style={{ fontSize: 20, margin: "0 0 4px" }}>
+            Turned away before being asked
+          </h2>
+          <p className="pc-note" style={{ margin: "0 0 12px" }}>
+            These customers pressed the button on your site, and the verifier would not issue a request. No proof was
+            made, so there is no check to open.
+          </p>
+          <div className="pc-table-wrap">
+            <table className="pc-table">
+              <thead>
+                <tr>
+                  <th scope="col">When</th>
+                  <th scope="col">Account reference</th>
+                  <th scope="col">Requirement</th>
+                  <th scope="col">Why</th>
+                </tr>
+              </thead>
+              <tbody>
+                {away.map((t, i) => (
+                  <tr key={`${t.at}-${t.accountRef}-${i}`}>
+                    <td title={dateTime(t.at)}>{ago(t.at, now)}</td>
+                    <td>
+                      <Mono>{shortHex(t.accountRef)}</Mono>
+                    </td>
+                    <td className="strong">{labelOf(t.action)}</td>
+                    <td style={{ whiteSpace: "normal", minWidth: 220 }}>{outcomeWords(t.reason)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       <p className="pc-note">
         The account reference is a one-way fingerprint of your own account ID, so it can be matched against your
         records but does not name the customer here. Nothing in this log comes from the customer's wallet.
       </p>
       <p className="pc-note">
-        A refusal is recorded only when a readable proof reached the verifier. A proof that was cut short on the way
+        Under Checks, a refusal is recorded only when a readable proof reached the verifier. A proof that was cut short on the way
         back, or could not be read at all, leaves no trace: the customer shows as waiting, then as never completed.
       </p>
     </main>

@@ -34,6 +34,13 @@ CREATE TABLE IF NOT EXISTS attempts (
     at        INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS attempts_challenge ON attempts(challenge);
+CREATE TABLE IF NOT EXISTS turned_away (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    account TEXT NOT NULL,
+    action  TEXT NOT NULL,
+    reason  TEXT NOT NULL,
+    at      INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS requirements (
     action     TEXT PRIMARY KEY,
     label      TEXT NOT NULL,
@@ -60,6 +67,18 @@ pub struct StoredRequirement {
 pub struct Attempt {
     /// `granted`, or a [`VerifyError::code`].
     pub outcome: String,
+    pub at: u64,
+}
+
+/// A customer who asked for a request and was refused one, so no challenge
+/// exists to hang the outcome on. Kept for the staff log.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TurnedAway {
+    /// Hex of the 32-byte account field.
+    pub account: String,
+    pub action: String,
+    /// A [`VerifyError::code`].
+    pub reason: String,
     pub at: u64,
 }
 
@@ -255,6 +274,33 @@ impl Store {
             )
             .map_err(VerifyError::internal)?;
         Ok(())
+    }
+
+    /// Record that no request could be issued for a requirement.
+    pub fn record_turned_away(&self, account: &[u8; 32], action: &str, reason: &str, now: u64) -> Result<(), VerifyError> {
+        self.conn
+            .lock()
+            .unwrap()
+            .execute(
+                "INSERT INTO turned_away (account, action, reason, at) VALUES (?1, ?2, ?3, ?4)",
+                params![h(account), action, reason, now as i64],
+            )
+            .map_err(VerifyError::internal)?;
+        Ok(())
+    }
+
+    /// Customers refused a request, newest first.
+    pub fn turned_away(&self, limit: u32) -> Result<Vec<TurnedAway>, VerifyError> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn
+            .prepare("SELECT account, action, reason, at FROM turned_away ORDER BY id DESC LIMIT ?1")
+            .map_err(VerifyError::internal)?;
+        let rows = stmt
+            .query_map(params![limit as i64], |r| {
+                Ok(TurnedAway { account: r.get(0)?, action: r.get(1)?, reason: r.get(2)?, at: r.get::<_, i64>(3)? as u64 })
+            })
+            .map_err(VerifyError::internal)?;
+        rows.collect::<Result<_, _>>().map_err(VerifyError::internal)
     }
 
     /// Submissions against one challenge, oldest first.

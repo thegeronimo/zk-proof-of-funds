@@ -841,7 +841,7 @@ async fn refusals_and_grants_are_logged_without_any_proof_material() {
 
     let (_, reqs) = staff_call(&app, "GET", "/staff/v1/requirements", Some(STAFF_TOKEN), None).await;
     let gold = reqs["requirements"].as_array().unwrap().iter().find(|r| r["action"] == GOLD).unwrap().clone();
-    assert_eq!(gold["counts"], serde_json::json!({ "issued": 2, "confirmed": 1, "refused": 0 }));
+    assert_eq!(gold["counts"], serde_json::json!({ "issued": 2, "confirmed": 1, "refused": 0, "turnedAway": 0 }));
     assert_eq!(gold["source"], "config");
 
     // The log table has exactly these columns, and nothing the staff API
@@ -944,6 +944,21 @@ async fn staff_can_add_a_requirement_that_then_works_and_remove_it_again() {
     for r in v["requirements"].as_array().unwrap() {
         assert_eq!(r["list"]["problem"], "root_revoked");
     }
+    // A customer refused a request leaves no challenge, but staff still see
+    // it: which account reference, which requirement and why. An action that
+    // is not a requirement is not recorded.
+    assert_eq!(code(e.verifier.issue_request(BOB, ACTION)), "root_revoked");
+    assert_eq!(code(e.verifier.issue_request(BOB, "no-such-requirement")), "unknown_action");
+    let (_, v) = staff_call(&app, "GET", "/staff/v1/checks", Some(STAFF_TOKEN), None).await;
+    let away = v["turnedAway"].as_array().unwrap();
+    assert_eq!(away.len(), 1, "{v}");
+    assert_eq!(
+        (away[0]["accountRef"].as_str(), away[0]["action"].as_str(), away[0]["reason"].as_str()),
+        (Some(hx(&account_field(BOB)).as_str()), Some(ACTION), Some("root_revoked"))
+    );
+    let (_, v) = staff_call(&app, "GET", "/staff/v1/requirements", Some(STAFF_TOKEN), None).await;
+    let mine = v["requirements"].as_array().unwrap().iter().find(|r| r["action"] == ACTION).unwrap().clone();
+    assert_eq!(mine["counts"]["turnedAway"], 1);
     assert!(e.roots.update(&POLICY, EPOCH, |r| r.revoked = false));
 
     // A configured tier cannot be removed here; a staff one can, once.

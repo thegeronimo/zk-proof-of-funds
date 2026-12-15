@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>ZK Proof of Funds · Neobank rewards</title>
+<style>
+  :root {
+    --ink:#112f28; --muted:#526660; --line:#cad5cd; --paper:#fbfaf5;
+    --green:#00654d; --mint:#c0edce; --field:#edf4ec; --warn:#924412;
+    --serif: Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif }
+  main,header,footer { width:min(1184px,89%); margin:auto }
+  h1,h2,p,figure { margin:0 }
+  h1,h2 { font:normal 1em/1.04 var(--serif); letter-spacing:-.04em }
+  h1 { font-size:clamp(46px,4.5vw,68px); text-wrap:balance; margin:.28em 0 .32em }
+  h2 { font-size:clamp(24px,2.3vw,33px) }
+  button,select,input { font:inherit; cursor:pointer; accent-color:var(--green); color:inherit }
+  button { border:0; padding:0; background:none; font-weight:550; min-height:44px }
+  button:disabled { cursor:default; opacity:.46 }
+  :focus-visible { outline:3px solid #137daa; outline-offset:4px }
+  h1:focus { outline:0 }
+  [hidden] { display:none !important }
+  .icon { height:20px; width:20px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round; flex:none }
+  .row { display:flex; align-items:center; gap:9px }
+  .apart { justify-content:space-between }
+  .small { font-size:14px; color:var(--muted) }
+  .label { font-size:12px; letter-spacing:.11em; text-transform:uppercase; font-weight:650; color:var(--green) }
+  .warn { color:var(--warn) }
+  header { padding:clamp(20px,3.8vh,44px) 0 }
+  .brand { font:normal clamp(23px,2.25vw,32px)/1 var(--serif); letter-spacing:-.045em }
+  .brand svg { width:36px; height:39px }
+  .examples { display:flex; gap:20px; border-bottom:1px solid var(--line); margin-left:auto; margin-right:4%; font-size:14px }
+  .examples a { display:grid; place-items:center; min-height:44px; padding:0 3px; margin-bottom:-1px; color:var(--muted); text-decoration:none; border-bottom:2px solid transparent }
+  .examples a[aria-current],.examples a:hover { border-color:var(--green); color:var(--green) }
+  .examples a[aria-current] { font-weight:600 }
+  .restart { font-size:14px }
+  .restart:hover,.back:hover,summary:hover { color:var(--green); text-decoration:underline }
+  .restart .icon { width:17px }
+  nav { display:grid; grid-template-columns:repeat(5,1fr); gap:6px }
+  nav button { display:flex; align-items:center; gap:12px; color:var(--muted); border-top:2px solid var(--line); padding:15px 0; font-size:15px; text-align:left }
+  nav b { width:25px; height:25px; border:1px solid #a4b4ab; font-size:13px; display:grid; place-items:center; border-radius:50%; font-weight:550 }
+  nav .icon { width:15px; height:15px }
+  nav [aria-current],nav .past,nav button:enabled:hover { color:var(--green); border-color:var(--green) }
+  nav [aria-current] b { background:var(--green); color:white; border-color:var(--green) }
+  nav .past b { background:var(--mint); border-color:transparent }
+  .spread {
+    display:grid; grid-template-columns:minmax(0, .83fr) minmax(0, 1.35fr);
+    grid-template-areas:"story visual" "action visual"; gap:0 6%;
+    padding:clamp(25px,5.5vh,72px) 0; align-items:center;
+  }
+  .story { grid-area:story; align-self:end }
+  .story p { color:#354e47; font-size:clamp(17px,1.38vw,20px); line-height:1.55; max-width:44ch }
+  .story strong { color:var(--ink); font-weight:600 }
+  .story p+p { margin-top:.75em }
+  .action { grid-area:action; align-self:start; padding-top:26px }
+  #controls { max-width:390px }
+  .buttons { gap:22px; margin-top:30px }
+  .primary { background:var(--green); color:#fff; padding:0 23px; gap:24px; min-height:52px; border-radius:7px; transition:background .18s }
+  .primary:enabled:hover { background:#004c39 }
+  .primary .icon { transition:transform .2s }
+  .primary:enabled:hover .icon { transform:translateX(3px) }
+  .back .icon { transform:rotate(180deg); width:17px }
+  .field-label { font-weight:550; font-size:15px }
+  output { font:normal 26px/1.25 var(--serif); font-variant-numeric:tabular-nums; color:var(--green) }
+  input[type=range] { width:100%; height:38px; margin:0; display:block }
+  .ends { font-size:13px; margin-top:-4px }
+  select { width:100%; min-height:50px; margin-top:8px; border:1px solid #9fb1a7; background:transparent; border-radius:6px; padding:0 12px }
+  .tiers { margin:0; padding:0; border:none; min-width:0 }
+  .tiers legend { padding:0 0 8px }
+  .tiers label { display:grid; grid-template-columns:auto 1fr 1fr auto; gap:9px; align-items:center; cursor:pointer; min-height:44px; padding:6px 10px; font-size:14px; border-top:1px solid var(--line); font-variant-numeric:tabular-nums }
+  .tiers input { width:16px; height:16px; margin:0 }
+  .tiers label:has(:checked) { background:#dcf0de; color:#124d3c }
+  .tiers label:hover { background:#e5f2e5 }
+  .tiers label:last-child { border-bottom:1px solid var(--line) }
+  .tiers strong { font-weight:600 }
+  .local { margin-top:9px; font-size:14px; color:var(--muted) }
+  .alternative { color:var(--green); min-height:44px; text-decoration:underline; text-underline-offset:4px; font-size:15px }
+  .action:has(.tiers,.alternative:not([hidden])) .buttons { margin-top:15px }
+  .toggle { font-weight:550; min-height:44px; cursor:pointer }
+  .toggle input { width:18px; height:18px; margin:0; flex:none }
+  .notice { font-size:15px; color:var(--green); margin-top:12px }
+  .notice.warn { color:var(--warn) }
+  .notice:empty { display:none }
+  figure {
+    grid-area:visual; display:flex; flex-direction:column; justify-content:space-between; align-self:stretch;
+    min-height:clamp(443px,39vw,525px); border-radius:12px; overflow:hidden;
+    background-color:var(--field); background-image:radial-gradient(#bbcdbf80 .75px,transparent .9px); background-size:14px 14px;
+  }
+  .plate { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:25px 5% 0; color:var(--muted); font-size:14px }
+  .plate .label { font-size:11px; color:inherit }
+  .plate .token { text-transform:none; letter-spacing:.02em }
+  #drawing { width:100%; margin:auto; padding:18px 0 24px }
+  figcaption { margin:0 5%; border-top:1px solid #bdccc0; display:flex; align-items:center; justify-content:center; text-align:center; gap:8px; min-height:68px; padding:14px 0; font-weight:550; color:var(--green) }
+  figcaption .icon { align-self:center }
+  .overview { display:grid; grid-template-columns:30% 5% 30% 5% 30%; align-items:center; margin:0 3% }
+  .overview button { display:flex; flex-direction:column; align-items:center; color:var(--muted); font-size:clamp(14px,1.3vw,19px) }
+  .overview .art { display:block; width:100%; height:auto; margin-bottom:22px; transition:transform .22s }
+  .overview button:hover .art,.overview button[aria-pressed=true] .art { transform:translateY(-6px) }
+  .overview span { padding:6px 11px; border-radius:6px }
+  .overview button[aria-pressed=true] span { background:var(--green); color:white }
+  .overview .icon { width:100%; height:auto; margin-bottom:64px; stroke-width:1.3; color:var(--green) }
+  .overview button:hover span { text-decoration:underline }
+  .intro figcaption { min-height:98px; padding-inline:5%; text-wrap:balance }
+  .intro #drawing { padding:36px 0 24px }
+  .intro .buttons { margin-top:0 }
+  .stacks { width:100%; height:auto; display:block }
+  .stack { --rim:#136149; --face:#b9edc7; --glint:#e5ffdf; --edge:#82d4a4; --shade:#4ea87b }
+  .below { --rim:#7c9087; --face:#eef2ed; --glint:#fff; --edge:#d4ded7; --shade:#b2c5ba }
+  .columns { display:grid; grid-template-columns:repeat(6,1fr); text-align:center; margin:0 2.5% 0 10%; font-variant-numeric:tabular-nums }
+  .columns b { display:block; font-size:clamp(14px,1.42vw,21px); line-height:1.25; font-weight:600 }
+  .columns small { font-size:.73em }
+  .columns span { display:block; font-size:14px; color:var(--muted); margin:3px 0 8px }
+  .verdict { display:grid; place-items:center; width:21px; height:21px; margin:auto; border-radius:50%; background:var(--green); color:white }
+  .verdict .icon { width:15px; height:15px; stroke-width:2.4 }
+  .below .verdict { background:#d6dfd8; color:#5d7067 }
+  .below b { color:#53665e; font-weight:450 }
+  .tokens b { font-size:clamp(14px,1.32vw,18px) }
+  .fork { width:90%; margin:auto; display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center }
+  .leaves { display:grid; min-width:88px }
+  .leaves span { display:grid; place-items:center; font-weight:500; border:1px solid #acbeb3; border-radius:6px; background:var(--paper); height:37px; align-self:center }
+  .leaves .chosen { background:var(--green); color:white; border-color:var(--green) }
+  .tree { width:100%; overflow:visible }
+  .root { text-align:center; padding:16px 17px; background:var(--ink); color:white; border-radius:7px }
+  .root small { display:block; color:var(--mint); font-size:13px; margin-bottom:4px }
+  .root strong { font-size:17px; font-weight:500; letter-spacing:.02em }
+  .trace { stroke-dasharray:1; animation:link .52s ease-out both }
+  .proof { width:88%; margin:auto; text-align:center; display:grid; grid-template-columns:1fr 1fr; align-items:start }
+  .proof svg.art { width:min(88%,165px); display:block; margin:0 auto 8px }
+  .proof strong { font-weight:600 }
+  .proof small { display:block; font-size:14px; color:var(--muted); margin-top:1px }
+  .join { grid-column:1/-1; margin:10px auto 0; width:50%; height:52px; color:var(--green) }
+  .bundle { grid-column:1/-1; justify-self:center; background:var(--green); color:white; padding:13px 19px; border-radius:7px; font-size:16px; font-weight:550; gap:12px }
+  .bundle.blocked { background:#883e13 }
+  .receipt { width:min(83%,430px); margin:auto; background:var(--paper); padding:5%; box-shadow:0 5px 8px #173d2d0a,0 14px 32px #173d2d0a; position:relative; border:1px solid #c6d3c9 }
+  .receipt:before,.receipt:after { content:""; height:6px; left:0; right:0; position:absolute; background:linear-gradient(45deg,var(--paper) 50%,transparent 50%),linear-gradient(-45deg,var(--paper) 50%,transparent 50%); background-size:12px 12px; top:-6px }
+  .receipt:after { transform:rotate(180deg); top:auto; bottom:-6px }
+  .receipt header { padding:0; width:auto; margin-bottom:15px }
+  .receipt h2 { margin-top:4px }
+  .seal { color:var(--green); width:23%; max-width:76px }
+  .receipt.warn .seal,.receipt.warn .label { color:var(--warn) }
+  dl { margin:0; border-block:1px dashed #b0bbaf; padding:9px 0; color:var(--ink) }
+  dt,dd { margin:0; font-size:15px }
+  dt { color:var(--muted) }
+  dd { font-weight:550; text-align:right }
+  dl div { padding:5px 0 }
+  .possible { margin-top:14px; color:var(--ink); font-size:15px }
+  .possible div { display:flex; flex-wrap:wrap; gap:2px 14px; margin-top:4px; font-weight:550 }
+  .reward { margin-top:6px; font-size:16px; color:var(--green); font-weight:600 }
+  details { border-block:1px solid var(--line) }
+  summary { cursor:pointer; display:flex; align-items:center; justify-content:space-between; list-style:none; padding:20px 0; font-weight:550 }
+  summary::-webkit-details-marker { display:none }
+  summary:after { content:"+"; font-size:22px; font-weight:400; line-height:1 }
+  details[open] summary:after { content:"−" }
+  #notes { display:grid; gap:5%; grid-template-columns:repeat(2,1fr); padding:4px 0 24px }
+  #notes p { margin-top:8px; color:#354e47 }
+  footer { padding:22px 0 32px; flex-wrap:wrap }
+  footer .icon { height:16px; width:16px }
+  @keyframes arrive { from { opacity:.45; transform:translateY(7px) } }
+  @keyframes link { from { stroke-dashoffset:1 } to { stroke-dashoffset:0 } }
+  .enter { animation:arrive .28s ease-out }
+  @media (min-width:851px) and (max-width:1050px) {
+    main,header,footer { width:93% }
+    .spread { grid-template-columns:minmax(0, .9fr) minmax(0,1.25fr); gap:0 4% }
+    .buttons { gap:14px }
+    .primary { gap:14px; padding:0 17px }
+    .receipt { width:89% }
+  }
+  @media (max-width:850px) {
+    main,header,footer { width:min(90%,650px) }
+    header { padding:18px 0 }
+    body>header { flex-wrap:wrap }
+    .examples { order:3; flex-basis:100%; margin:0; gap:24px }
+    nav button { gap:7px; font-size:14px }
+    .spread { display:flex; flex-direction:column; align-items:stretch; gap:20px; padding:18px 0 28px }
+    .story,.action { align-self:stretch }
+    .story p { max-width:none }
+    h1 { font-size:clamp(36px,7.4vw,46px); margin:.2em 0 .26em }
+    .story p+p { margin-top:.45em }
+    .action { padding:0 }
+    #controls { max-width:none }
+    .buttons { margin-top:16px }
+    .primary { flex:auto; justify-content:center }
+    figure { min-height:0 }
+    .plate { padding:16px 5% 0 }
+    figcaption { min-height:52px }
+    #drawing { padding:16px 0 }
+    .columns b { font-size:18px }
+    .columns span { margin:1px 0 4px }
+    #notes { grid-template-columns:1fr; gap:20px }
+    .receipt { width:88% }
+    .proof svg.art { width:min(72%,135px) }
+  }
+  @media (max-width:580px) {
+    .brand { gap:5px }
+    .brand svg { width:27px }
+    .restart { gap:5px; font-size:13px }
+    header { padding:12px 0 }
+    nav button { flex-direction:column; justify-content:flex-start; padding:10px 0 0; gap:5px; font-size:13px; text-align:center }
+    nav b { height:22px; width:22px; font-size:12px }
+    nav .long { display:none }
+    nav button { text-transform:capitalize }
+    nav button:first-child { font-size:12px }
+    .overview { margin:0 1% }
+    .overview button { font-size:13px }
+    .overview span { padding:4px 5px }
+    .overview .art { margin-bottom:14px }
+    .overview .icon { margin-bottom:40px }
+    .intro #drawing { padding:19px 0 10px }
+    .intro figcaption { min-height:83px; padding-inline:0 }
+    .story p { font-size:16px; line-height:1.45 }
+    .plate,.plate .label { font-size:11px; letter-spacing:.035em }
+    .columns { margin-left:11%; margin-right:2% }
+    .columns b { font-size:15px }
+    .tokens b { font-size:clamp(12px,3.5vw,15px); letter-spacing:-.03em }
+    .tiers label { gap:6px; padding:6px; font-size:clamp(12px,3.6vw,14px) }
+    .reward { font-size:14px }
+    .columns small { display:none }
+    .columns span { font-size:12px }
+    .verdict { width:16px; height:16px }
+    .verdict .icon { width:12px }
+    .buttons { gap:12px }
+    .primary { min-height:48px; padding:0 11px; gap:12px; font-size:15px }
+    .back { font-size:14px; gap:4px }
+    figcaption { font-size:14px; min-height:46px; padding:12px 0 }
+    .fork { font-size:14px }
+    .leaves { min-width:60px }
+    .leaves span { height:33px }
+    .root { padding:10px 8px }
+    .root strong,.root small { font-size:12px }
+    .proof strong { font-size:14px }
+    .proof small { font-size:13px }
+    .join { height:38px }
+    .bundle { font-size:14px }
+    dt,dd,.possible { font-size:13px }
+    footer.small { font-size:13px; gap:5px }
+    summary { font-size:15px }
+  }
+  @media (min-width:851px) and (max-height:780px) {
+    body>header { padding:18px 0 }
+    .spread { padding:24px 0 }
+    figure { min-height:435px }
+    .action { padding-top:20px }
+    .buttons { margin-top:20px }
+  }
+  @media (max-width:360px) {
+    .brand { font-size:20px }
+    .brand svg { width:23px }
+    .restart { white-space:nowrap; font-size:12px }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    * { transition:none !important; animation:none !important }
+  }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="tick" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19.5 6.5"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+    <symbol id="again" viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+  </defs>
+</svg>
+<header class="row apart">
+  <div class="brand row">
+    <svg viewBox="0 0 36 40" aria-hidden="true" fill="none" stroke="#00654d" stroke-width="2.2" stroke-linejoin="round">
+      <path d="m2 25 16 10 16-10M2 19l16 10 16-10"/>
+      <path fill="#c0edce" d="M2 13 18 3l16 10-16 10Z"/><path fill="#00654d" d="m12 13 6-4 6 4-6 4Z"/>
+    </svg>
+    ZK Proof of Funds
+  </div>
+  <div class="examples" role="group" aria-label="Walkthrough example">
+    <a href="#neobank">Neobank rewards</a>
+    <a href="#eth">ETH balance</a>
+  </div>
+  <button class="row restart" id="restart"><svg class="icon" aria-hidden="true"><use href="#again"/></svg>Start over</button>
+</header>
+<main>
+  <nav aria-label="Walkthrough">
+    <button><b>0</b><span>Overview</span></button>
+    <button><b>1</b><span id="listStep">Tiers</span></button>
+    <button><b>2</b><span><span class="long">Your </span>wallet</span></button>
+    <button><b>3</b><span><span class="long">The </span>proof</span></button>
+    <button><b>4</b><span><span class="long">The </span>bank</span></button>
+  </nav>
+  <noscript>This interactive guide needs JavaScript. It runs locally with example data.</noscript>
+  <div class="spread">
+    <section class="story">
+      <div class="label" id="who"></div>
+      <h1 tabindex="-1" id="title"></h1>
+      <div id="explanation"></div>
+    </section>
+    <figure>
+      <div class="plate"><span class="label" id="plateName"></span><span id="plateDetail"></span></div>
+      <div id="drawing"></div>
+      <figcaption aria-live="polite" id="caption"></figcaption>
+    </figure>
+    <section class="action" aria-label="Try it">
+      <div id="controls"></div>
+      <p role="status" class="notice" id="notice"></p>
+      <button class="alternative" id="alternative" hidden></button>
+      <div class="row buttons">
+        <button class="row back" id="back"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>Back</button>
+        <button class="row primary" id="next"><span></span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+      </div>
+    </section>
+  </div>
+  <details id="extra"><summary></summary><div id="notes"></div></details>
+</main>
+<footer class="row apart small">
+  <span class="row"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg><span id="simulation"></span></span>
+  <span>Mode A · Signed lists</span>
+</footer>
+<script>
+  const $ = id => document.getElementById(id);
+  const icon = id => `<svg class="icon" aria-hidden="true"><use href="#${id}"/></svg>`;
+  const nav = [...document.querySelectorAll('nav button')];
+  // Illustrative snapshot in whole tokens. BANK and sBANK have separate contracts.
+  const wallets = [
+    { id:'1a', eth:4,  bank:5000, staked:0 },
+    { id:'3c', eth:14, bank:50,   staked:1600 },
+    { id:'52', eth:7,  bank:600,  staked:700 },
+    { id:'81', eth:18, bank:0,    staked:1800 },
+    { id:'b6', eth:10, bank:250,  staked:1000 },
+    { id:'e9', eth:12, bank:8000, staked:1200 }
+  ];
+  const tiers = [
+    { name:'Silver', minimum:500, cashback:1 },
+    { name:'Gold', minimum:1000, cashback:2 },
+    { name:'Platinum', minimum:1500, cashback:3 }
+  ];
+  const fmt = value => value.toLocaleString('en-US');
+  const address = w => '0x' + w.id + '…';
+  // This example uses the same order of qualifying addresses for both assets.
+  // The signed policy identifies the token and rule separately from the list.
+  // Abbreviated roots from web-prover/src/core/snapshot.ts, Snapshot.rootAndPath:
+  // each address is its id byte repeated 20 times, streak 1, in ascending order.
+  const roots = {
+    '81':'2128…23c2', '3c81':'9b2d…343f', '3c81e9':'804a…087a',
+    '3c81b6e9':'377d…7167', '3c5281b6e9':'d49c…f5d4', '1a3c5281b6e9':'b6e2…ad7d'
+  };
+  let rewards, tier, ethMinimum, wallet, walletChosen, step;
+  const balance = w => rewards ? w.staked : w.eth;
+  const unit = () => rewards ? 'sBANK' : 'ETH';
+  const minimum = () => rewards ? tier.minimum : ethMinimum;
+  const eligible = () => wallets.filter(w => balance(w) >= minimum());
+  const root = () => roots[eligible().map(w => w.id).join('')];
+  let wrongSigner = false;
+
+  // Small illustrations share a projection and a three-tone engraving palette.
+  const art = content => `<svg class="art" aria-hidden="true" viewBox="0 0 190 178" fill="none"
+    stroke="#154f40" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${content}</svg>`;
+  const listArt = art(`
+    <g transform="matrix(1 .32 -.39 .82 67 8)">
+      <path d="M6 18H113V160H6Z" fill="#bdd9c5" stroke="none"/>
+      <path d="M0 16H108V154H0Z" fill="#84bd9f"/>
+      <path d="M0 8H108V146H0Z" fill="#c6e5d1"/>
+      <path d="M0 0H108V138H0Z" fill="#fffef4"/>
+      <path d="M14 15h53v9H14z" fill="#14664f"/>
+      <path d="M14 36H94" stroke-width="1"/>
+      ${[48,68,88,108].map(y => `<g transform="translate(14 ${y})">
+        <rect width="11" height="11" rx="1" fill="#bbefc9"/>
+        <path d="m2 5 3 3 7-9M21 3h35m-35 5h22"/></g>`).join('')}
+      <path d="M75 104l-4 26 10-6 8 9 3-29" fill="#167154"/>
+      <circle cx="84" cy="98" r="18" fill="#a3e9b3"/>
+      <circle cx="84" cy="98" r="14" stroke-width="1"/>
+      <path d="m77 98 5 5 9-11" stroke-width="3"/>
+    </g>`);
+  const deviceArt = art(`
+    <path d="m6 122 52-31 129 35-51 38Z" fill="#bfdac8" stroke="none"/>
+    <path d="m6 109 127 37 49-30v8l-49 31L6 117Z" fill="#81c29e"/>
+    <path d="m6 109 49-31 127 38-49 30Z" fill="#e8f5e4"/>
+    <path d="m55 78 4-65 5-4 122 36-4 71" fill="#86c8a2"/>
+    <path d="m55 78 4-65 123 36v67Z" fill="#155642"/>
+    <path d="m62 74 3-54 111 33v55Z" fill="#fafff4"/>
+    <path d="m182 49 4-4"/>
+    <g transform="matrix(1 .3 -.035 1 120 62)">
+      <path d="M-10-4v-6a10 10 0 1 1 20 0v6" stroke-width="4"/>
+      <rect x="-17" y="-5" width="34" height="25" rx="3" fill="#a1efb8"/>
+      <circle cy="5" r="3" fill="#165a47"/><path d="M0 6v7" stroke-width="3"/>
+    </g>
+    <g transform="matrix(1 .3 -1 .62 57 84)" fill="#4f9b75" stroke-width=".85">
+      ${Array.from({length:3},(_,r)=>Array.from({length:10},(_,i)=>
+        `<rect x="${11*i}" y="${8*r}" width="8" height="5" rx="1"/>`).join('')).join('')}
+      <rect x="39" y="25" width="30" height="11" rx="2" fill="#c8e3ce"/>
+    </g>`);
+  const bankArt = art(`
+    <path d="m10 124 53-27 125 33-55 35Z" fill="#bfdac8" stroke="none"/>
+    <path d="m9 113 53-30 117 33v9l-51 32L9 122Z" fill="#81bd9c"/>
+    <path d="m9 113 53-30 117 33-51 32Z" fill="#edf6e6"/>
+    <path d="m18 104 48-27 104 31v9l-43 26L18 112Z" fill="#a5ddba"/>
+    <path d="m18 104 48-27 104 31-43 26Z" fill="#fbfff2"/>
+    <path d="M60 39 161 68v39l-37 19-64-22Z" fill="#95c7a9"/>
+    <path d="m81 65 41 10v52l-41-12Z" fill="#217055"/>
+    ${[0,1,2,3].map(i=>`<g transform="translate(${28+i*27} ${52+i*7.6})">
+      <path d="M0 0h13v50L0 47Z" fill="#faffee"/>
+      <path d="M13 50V0h7v46Z" fill="#92cdaa"/>
+      <path d="M4 8v33m5-32v33" stroke-width=".9"/>
+      <path d="m-3 44 18 5 7-4v5l-7 5-18-5ZM-3-1l18 5 7-4v5l-7 5L-3 5Z" fill="#c0e3c6"/>
+    </g>`).join('')}
+    <path d="m15 41 46-27 112 33v13l-45 27L15 54Z" fill="#c4e9c9"/>
+    <path d="m128 74 45-27v13l-45 27Z" fill="#83b598"/>
+    <path d="m15 41 55-30 59 3 44 33-45 27Z" fill="#77bf98"/>
+    <path d="m15 41 55-30 58 63Z" fill="#fafff3"/>
+    <path d="m32 39 38-21 41 44Z" fill="#c1edc9"/>
+    <ellipse cx="71" cy="39" rx="7" ry="9" fill="#116449" transform="rotate(-25 71 39)"/>`);
+  // Three card finishes echo the three reward tiers.
+  const cardsArt = art(`
+    <g transform="matrix(1 .25 -.34 .91 39 20)">
+      <rect x="0" y="34" width="146" height="91" rx="9" fill="#bed9c9" stroke="none"/>
+      ${['#d6e1de','#efd29a','#125643'].map((color,i) => `
+        <g transform="translate(0 ${28-i*14})">
+          <rect y="3" width="146" height="91" rx="9" fill="#7bad97"/>
+          <rect width="146" height="91" rx="9" fill="${color}"/>
+        </g>`).join('')}
+      <g stroke="#a4ecc0" stroke-width=".82">
+        ${Array.from({length:13},(_,i) => `
+          <path d="M${42+i*5} 88 Q${117+i*2} ${52+i*3} 143 ${8+i*5}"/>`).join('')}
+      </g>
+      <g transform="translate(13 16)" stroke="#caf1cc">
+        <path d="m0 11 12 7 12-7M0 6l12 7 12-7M0 1l12-7 12 7-12 7Z"/>
+      </g>
+      <rect x="14" y="42" width="27" height="20" rx="4" fill="#efd29a" stroke="#e5c37c"/>
+      <path d="M15 48h7v8h-7m26-8h-7v8h7M27 42v6h-5m5 14v-6h-5" stroke-width="1" stroke="#956e37"/>
+      <path d="M15 75h28m6 0h13" stroke="#c6ebc8" stroke-width="3"/>
+    </g>`);
+  function overview() {
+    const count = eligible().length;
+    const perspectives = [
+      'The publisher sees addresses and balances. Your browser downloads the entire list, so the publisher sees no search for your wallet.',
+      'Your browser finds your wallet on the list. It keeps your signature on this device and sends the proof to the bank.',
+      rewards ? `The bank verifies your proof and unlocks ${tier.name}. It sees ${count} possible signers on the public list. Your proof hides which one signed.` :
+      count===1 ? 'Only one wallet qualifies. The bank can infer the address from the public list.' :
+        `The bank knows your account and sees a valid proof. Any of the ${count} qualifying wallets could have signed.`
+    ];
+    $('drawing').innerHTML = '<div class="overview">' +
+      [listArt,deviceArt,rewards ? cardsArt : bankArt].map((picture,i) =>
+        `<button aria-pressed="${i===2}">${picture}<span>${['Publisher','Browser',rewards?'Neobank':'Bank'][i]}</span></button>`
+      ).join(icon('arrow')) + '</div>';
+    const roles = [...document.querySelectorAll('.overview button')];
+    function selectRole(i) {
+      roles.forEach((button,k) => button.setAttribute('aria-pressed', k===i));
+      $('caption').textContent = perspectives[i];
+    }
+    roles.forEach((button,i) => button.onclick = () => selectRole(i));
+    selectRole(2);
+  }
+
+  // Each coin represents 100 sBANK or 1 ETH, depending on the example.
+  function balanceChart() {
+    const mobile = matchMedia('(max-width:580px)').matches;
+    const coinScale = rewards && mobile ? 'scale(1.32 1.45)' : '';
+    const coin = `<path d="M-34 0v11a34 13 0 0 0 68 0V0Z" fill="var(--edge)"/>
+      <path d="M-29 7v9m4-7v9m5-7v9m5-8v9m6-8v9m6-8v9m6-9v9m6-10v9m6-10v9m5-10v9m5-11v9m4-11v9"
+        stroke="var(--shade)" stroke-width="2.7"/><ellipse rx="34" ry="13" fill="var(--face)"/>`;
+    const top = rewards ? `
+      <text text-anchor="middle" dominant-baseline="central" textLength="54" lengthAdjust="spacingAndGlyphs"
+        font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="var(--ink)" stroke="none">sBANK</text>` : `
+      <ellipse rx="28" ry="10" fill="none" stroke="var(--shade)" stroke-width="1"/>
+      <path d="M-13-3 4-6 13 3-3 1Z M-13-3-3 1 5 6Z" fill="var(--rim)" stroke="none"/>
+      <path d="M-13-3 4-6-3 1Z" fill="var(--shade)" stroke="none"/>`;
+    const scale = rewards ? 100 : 1;
+    const y = 230 - minimum()/scale*11;
+    const lineStart = rewards ? 92 : mobile ? 74 : 62;
+    const label = rewards && minimum() >= 1000 ? minimum()/1000+'k' : minimum();
+    const threshold = `
+        <g transform="translate(0 ${y})">
+          <path d="M${lineStart} 0H710" stroke="#fffef4" stroke-width="4" stroke-dasharray="6 5"/>
+          <path d="M${lineStart} 0H710" stroke="#155c46" stroke-width="1.8" stroke-dasharray="6 5"/>
+          <path d="M8 -19h${lineStart-26}L${lineStart} 0l-18 19H8Z" fill="#114b3d"/>
+          <text x="${lineStart/2-1}" y="1" text-anchor="middle" dominant-baseline="central"
+            font-size="${mobile?27:19}" font-weight="600" fill="#fff">${label}</text>
+        </g>`;
+    $('drawing').innerHTML = `
+      <svg class="stacks" role="img" aria-label="Six wallet balances. The horizontal line marks ${fmt(minimum())} ${unit()}." viewBox="0 0 720 264">
+        <defs><g id="coin" transform="${coinScale}">${coin}</g></defs>
+        <g stroke="#afc5b6" stroke-width="1"><path d="M${lineStart} 230H711"/></g>
+        ${rewards ? threshold : ''}
+        ${wallets.map((w,i) => `<g class="stack ${balance(w)<minimum()?'below':''}" stroke="var(--rim)" stroke-width="1.4"
+          transform="translate(${124.5+i*105},230)">
+          <ellipse cx="5" cy="4" rx="40" ry="14" fill="#173b2b" opacity=".08" stroke="none"/>
+          ${Array.from({length:balance(w)/scale},(_,j)=>`<use href="#coin" y="${-11*(j+1)}"/>`).join('')}
+          <g transform="translate(0 ${-11*balance(w)/scale}) ${coinScale}">${balance(w) ? top : ''}</g></g>`).join('')}
+        ${rewards ? '' : threshold}
+      </svg>
+      <div class="columns ${rewards?'tokens':''}">${wallets.map(w => {
+        const match = balance(w) >= minimum();
+        return `<div class="${match?'':'below'}" aria-label="${address(w)} ${fmt(balance(w))} ${unit()}, ${match?'listed':'below minimum'}">
+          <b>${fmt(balance(w))}${rewards?'':'<small> ETH</small>'}</b><span>${address(w)}</span>
+          <div class="verdict">${icon(match?'tick':'cross')}</div></div>`;
+      }).join('')}</div>`;
+    const count = eligible().length;
+    $('caption').textContent = rewards ? `${count} of 6 wallets qualify for ${tier.name} at ${fmt(tier.minimum)} sBANK or more.` :
+      count===1 ? 'Just one wallet qualifies. The list would give it away.' :
+      `${count} of 6 wallets meet the ${ethMinimum} ETH minimum`;
+    $('caption').classList.toggle('warn', count===1);
+  }
+
+  // Levels run left to right. On odd levels the final node pairs with itself.
+  function drawTree() {
+    const members = eligible();
+    const found = members.includes(wallet);
+    const height = Math.max(180, Math.min(306, members.length*70));
+    const stride = height/members.length;
+    $('drawing').innerHTML = `<div class="fork">
+      <div class="leaves" style="height:${height}px;grid-template-rows:repeat(${members.length},1fr)">
+        ${members.map(w => `<span class="${w===wallet?'chosen':''}">${address(w)}</span>`).join('')}
+      </div>
+      <svg class="tree" height="${height}" role="img" aria-label="The list combines into one fingerprint. ${found?'Your wallet’s path is highlighted.':'Your wallet is absent.'}"></svg>
+      <div class="root"><small>Signed root</small><strong>${root()}</strong></div>
+    </div>`;
+    const tree = document.querySelector('.tree');
+    const width = tree.getBoundingClientRect().width;
+    const depth = Math.ceil(Math.log2(members.length));
+    let level = members.map((w,i) => ({x:0, y:stride*(i+.5), selected:w===wallet}));
+    let drawing = '', nodes = '';
+    function link(a,b) {
+      const mid = (a.x+b.x)/2;
+      const color = a.selected?'#00654d':'#96ad9f';
+      drawing += `<path d="M${a.x} ${a.y} C${mid} ${a.y} ${mid} ${b.y} ${b.x} ${b.y}"
+        stroke="${color}" stroke-width="${a.selected?3:1.35}" fill="none" pathLength="1" class="${a.selected?'trace':''}"/>`;
+    }
+    for (let d=1;d<=depth;d++) {
+      const next = [];
+      for (let i=0;i<level.length;i+=2) {
+        const a=level[i], b=level[i+1] || a;
+        const node={ x:d*width/(depth+.55), y:d===depth?height/2:(a.y+b.y)/2, selected:a.selected||b.selected };
+        link(a,node);
+        if (a!==b) link(b,node);
+        nodes += `<circle cx="${node.x}" cy="${node.y}" r="5" fill="${node.selected?'#00654d':'#96ad9f'}" stroke="#edf4ec" stroke-width="2"/>`;
+        next.push(node);
+      }
+      level=next;
+    }
+    link(level[0],{x:width,y:height/2});
+    tree.innerHTML = drawing + nodes;
+    const listName = rewards ? tier.name : 'verified';
+    $('caption').innerHTML = found ? icon('tick') + `${address(wallet)} is on the ${listName} list` :
+      icon('cross') + `${address(wallet)} is missing from the ${listName} list. No proof sent.`;
+    $('caption').classList.toggle('warn', !found);
+    if (rewards) {
+      const highest = tiers.filter(t => wallet.staked >= t.minimum).at(-1);
+      $('holding').textContent = `${fmt(wallet.bank)} unstaked BANK excluded from this check`;
+      $('alternative').hidden = !highest || highest === tier;
+      if (highest && highest !== tier) {
+        $('alternative').textContent = `Request ${highest.name} instead (${highest.cashback}% back)`;
+        $('alternative').onclick = () => {
+          tier = highest;
+          show(2);
+        };
+      }
+      if (!highest) notice('No upgrade. Unstaked BANK doesn’t count. Choose another wallet.',true);
+      else if (!found) notice(`This wallet qualifies for ${highest.name}. It needs ${fmt(tier.minimum-wallet.staked)} more sBANK for ${tier.name}.`,true);
+      else if (highest !== tier) notice(`Also eligible for ${highest.name}. You can prove just ${tier.name}.`);
+      else notice(`${tier.name} is the highest tier this wallet qualifies for.`);
+      return;
+    }
+    notice(!found ? 'The check stops here. Choose another example wallet.' :
+      members.length===1?'Only one wallet qualifies. Anyone with this list can infer which one signed.':'',true);
+  }
+  function drawProof() {
+    const signer = wrongSigner ? '0xff…' : address(wallet);
+    $('drawing').innerHTML = `<div class="proof">
+      <div>${deviceArt}<strong>${rewards?tier.name+' request':'Signed request'}</strong><small>Signer · ${signer}</small></div>
+      <div>${listArt}<strong>${rewards?tier.name+' list':'Path to the root'}</strong><small>Entry · ${address(wallet)}</small></div>
+      <svg class="join" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none">
+        <path id="leftJoin" pathLength="1" class="trace"/><path id="rightJoin" pathLength="1" class="trace"/>
+      </svg>
+      <div class="row bundle ${wrongSigner?'blocked':''}">${icon(wrongSigner?'cross':'lock')}
+        ${wrongSigner?'No matching entry':'Zero-knowledge proof'}</div>
+    </div>`;
+    const {width,height} = document.querySelector('.join').getBoundingClientRect();
+    for (const [id,x] of [['leftJoin',1],['rightJoin',width-1]]) {
+      $(id).setAttribute('d',`M${x} 0 V${height*.45} H${width/2} V${height}`);
+    }
+    $('caption').textContent = wrongSigner ? 'This signer is missing from the list.' :
+      rewards ? `The same wallet signed and qualifies for ${tier.name}.` :
+      'The same wallet signed and appears on the list.';
+    $('caption').classList.toggle('warn', wrongSigner);
+    notice(wrongSigner ? 'An unlisted wallet cannot use a listed wallet’s entry. Switch back to continue.' : '',true);
+  }
+
+  function drawReceipt() {
+    const members = eligible();
+    const only = members.length===1;
+    const attempt = $('attempt').value;
+    const replay = attempt==='replay';
+    const withdrawn = attempt==='withdrawn';
+    const refused = replay || withdrawn;
+    const seal = `<svg aria-hidden="true" viewBox="0 0 100 100" class="seal" fill="none" stroke="currentColor">
+      ${Array.from({length:20},(_,i)=>`<ellipse cx="50" cy="50" rx="47" ry="31" transform="rotate(${i*9} 50 50)" stroke-width=".7"/>`).join('')}
+      <circle cx="50" cy="50" r="27" stroke-width="1.7"/>
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="5" d="${refused?'M40 40 60 60M40 60 60 40':'M36 49 46 59 65 40'}"/></svg>`;
+    $('drawing').innerHTML = `<div class="receipt ${refused?'warn':''}">
+      <header class="row apart">
+        <div><div class="label">${refused?'Second attempt':rewards?'Card rewards':'Balance check'}</div>
+        <h2>${withdrawn?'List withdrawn':replay?'Replay refused':rewards?tier.name+' unlocked':'Confirmed'}</h2>
+        ${rewards && !refused ? `<div class="reward">${tier.cashback}% cashback</div>` : ''}</div>${seal}
+      </header>
+      <dl>
+        <div class="row apart"><dt>Bank account</dt><dd>•• 4072</dd></div>
+        <div class="row apart"><dt>${rewards?tier.name+' minimum':'Minimum at snapshot'}</dt><dd>${fmt(minimum())} ${unit()}</dd></div>
+        ${rewards && !refused ? `<div class="row apart"><dt>On a $100 purchase</dt><dd>$${tier.cashback} back</dd></div>` : ''}
+        <div class="row apart"><dt>List fingerprint</dt><dd>${root()}</dd></div>
+        <div class="row apart"><dt>Request</dt><dd>${withdrawn?'Not issued':replay?'Already used':'Used once'}</dd></div>
+      </dl>
+      <div class="possible">${withdrawn?'The publisher withdrew this list. The bank stops before asking for a signature.':
+        (only?'Only possible signer':'Possible signers on the public list') +
+        '<div>'+members.map(w => `<span>${address(w)}</span>`).join('')+'</div>'}
+      </div>
+    </div>`;
+    $('caption').textContent = withdrawn ? 'The bank refuses new checks against a withdrawn list.' :
+      replay ? 'The bank refuses a second use of the same request.' :
+      only ? 'One possible signer means the bank can infer the address.' :
+      `Any of these ${members.length} wallets could have signed.`;
+    $('caption').classList.toggle('warn', only || refused);
+    notice(withdrawn ? 'The original approval stands. A new check needs a valid list.' :
+      replay ? 'The first approval stands. A new check needs a fresh request.' : '');
+  }
+
+  // These scenes model the checks. They never call a wallet, prover or verifier.
+  const scenes = [
+    {
+      role:'Interactive simulation', title:'A private balance check',
+      story:() => `<p>Your bank asks whether a wallet you control held <strong>at least ${ethMinimum} ETH</strong> yesterday. You want to keep its address private.</p>
+        <p>The bank trusts a publisher to list eligible wallets. Your browser proves one of them signed the bank’s request without saying which one.</p>`,
+      plate:'Who sees what?', detail:'Select a role', next:'Try the example',
+      question:'What does this example assume?',
+      notes:[
+        ['One snapshot, one signature','A publisher checks six example Ethereum addresses at one past block. The bank accepts a single qualifying observation. A signature shows that someone with the wallet key answered the request. Funds can move after the snapshot.'],
+        ['Where trust enters','The bank trusts the publisher to check balances and publish a fair list. The proof checks the signing wallet’s membership. It cannot catch inaccurate balances, missing candidates or a publisher showing different lists to different people.']
+      ],
+      setup:overview
+    },
+    {
+      role:'Publisher', title:'Which wallets qualify?',
+      story:() => `<p>The publisher checks six wallet balances at one point in Ethereum’s history. Addresses at or above the minimum go on a public list.</p>
+        <p>The publisher signs a <strong>fingerprint</strong> of that list. Anyone can use it to check that their copy matches.</p>`,
+      plate:'Wallet balances · ETH', detail:'One past block', next:'Find my wallet',
+      question:'What exactly does the publisher sign?',
+      notes:[
+        ['A rule and a list','The publisher signs the policy, then a separate record containing the list fingerprint (the Merkle root), policy fingerprint, period, block, entry count and expiry. The public list contains addresses and their consecutive qualifying observations. Balances stay out of the list.'],
+        ['A signed assertion','The publisher chooses which candidates to check and relies on a chain node for balances. A signature authenticates the publisher’s statement. A bank requiring independent proof of those balances would decline this source. Each change to the minimum here models a new policy.']
+      ],
+      setup() {
+        $('controls').innerHTML = `<label for="minimum" class="row apart field-label">Minimum balance
+          <output id="value" for="minimum"></output></label>
+          <input type="range" id="minimum" min="1" max="18" value="${ethMinimum}">
+          <div class="row apart ends small"><span>1 ETH</span><span>18 ETH</span></div>`;
+        function update() {
+          ethMinimum = Number($('minimum').value);
+          $('value').value = ethMinimum+' ETH';
+          $('minimum').setAttribute('aria-valuetext', ethMinimum+' ETH');
+          if (!walletChosen && !eligible().includes(wallet)) wallet = eligible()[0];
+          balanceChart();
+          navigation();
+        }
+        $('minimum').oninput = update;
+        update();
+      }
+    },
+    {
+      role:'Your browser', title:'Find your wallet privately',
+      story:() => `<p>The bank sends a one-time request for your account. It includes the fingerprint of the <strong>${ethMinimum} ETH</strong> list, called the root.</p>
+        <p>Your browser downloads the <strong>whole list</strong>, checks the signed root and looks for your address locally. It never has to ask for your entry.</p>`,
+      plate:'Public list', detail:'Private lookup', next:'Sign & make proof',
+      question:'How does the browser check the fingerprint?',
+      notes:[
+        ['From addresses to one root','The browser hashes each address with its streak of qualifying observations. It hashes pairs together, repeating the last item at odd levels, until one value remains. This is the Merkle root. The highlighted path shows how one entry contributes to it.'],
+        ['Before the wallet connects','The browser checks the trusted publisher’s signed log, the request and the downloaded list against each other. A mismatch stops the flow. Small groups make inference easier. The prototype warns below 100 eligible wallets, including every example here.']
+      ],
+      setup() {
+        walletChosen = true;
+        $('controls').innerHTML = `<label for="wallet" class="field-label">Choose an example wallet</label>
+          <select id="wallet">${wallets.map((w,i) => `<option value="${i}" ${wallet===w?'selected':''}>${address(w)} · ${fmt(balance(w))} ${unit()}${rewards?'':' at the snapshot'}</option>`).join('')}</select>
+          ${rewards?'<div class="local" id="holding"></div>':''}`;
+        $('wallet').onchange = () => {
+          wallet = wallets[Number($('wallet').value)];
+          drawTree();
+          navigation();
+        };
+        drawTree();
+      }
+    },
+    {
+      role:'Your browser', title:'Two checks, one wallet',
+      story:() => `<p>Your wallet signs the bank’s request. Your browser must show that the <strong>same wallet</strong> signed and appears on the list.</p>
+        <p>A zero-knowledge (ZK) proof lets the bank check both facts. Your signature and the path through the list stay on your device.</p>`,
+      plate:'On your device', detail:'Simulated proof', next:'Send to the bank',
+      question:'What goes into the proof?',
+      notes:[
+        ['Private inputs','The circuit checks a signature over this specific request. It derives an address from the signing public key, checks the streak and follows the entry’s path to the root. The browser uses the signature, public key, streak and path locally. The signing key stays in the wallet.'],
+        ['What leaves the device','The browser sends the proof, statement version, one-time challenge and public inputs. Those inputs are the request digest, list root and minimum streak (one here). The list contains public addresses. The hidden fact is which one signed. Signing moves no funds.']
+      ],
+      setup() {
+        $('controls').innerHTML = `<label class="row toggle"><input id="switch" type="checkbox">Try signing with an unlisted wallet</label>`;
+        $('switch').onchange = () => {
+          wrongSigner = $('switch').checked;
+          drawProof();
+          navigation();
+        };
+        drawProof();
+      }
+    },
+    {
+      role:'Bank', title:'What the bank learns',
+      story:() => `<p>On the first check, the bank verifies the proof against its request and the signed list. It approves the account and marks the request as used.</p>
+        <p>${eligible().length===1 ? '<strong>There’s only one possible wallet.</strong> Even a private proof gives away the signer when the list has just one entry.' :
+        'The bank learns that <strong>one listed wallet signed</strong>. The proof leaves out its address and exact balance. A smaller list makes the signer easier to guess.'}</p>`,
+      plate:'Bank’s view', detail:'Example decision', next:'Try another minimum',
+      question:'What can’t the bank conclude?',
+      notes:[
+        ['Ownership and timing','The check says nothing about debts, borrowed funds, exclusive ownership or today’s balance. A customer could forward a request to another signer. Reusing one request fails, but the same wallet can answer fresh requests for different accounts.'],
+        ['Checks before approval','The bank checks the account, action, unused challenge, deadline, policy and list status. It rebuilds the public inputs and verifies the proof before using the challenge. If the publisher withdrew the list before verification, the bank would refuse the proof.']
+      ],
+      setup() {
+        $('controls').innerHTML = `<label for="attempt" class="field-label">Compare outcomes</label>
+          <select id="attempt">
+            <option value="first">First check</option>
+            <option value="replay">Send the same proof again</option>
+            <option value="withdrawn">Try again after list withdrawal</option>
+          </select>`;
+        $('attempt').onchange = drawReceipt;
+        drawReceipt();
+      }
+    }
+  ];
+
+  // The tiers are separate policy/action pairs. Only the selected tier enters
+  // a given request. Comparing a wallet with the other tiers is local demo UI.
+  function tierPicker() {
+    $('controls').innerHTML = `<fieldset class="tiers">
+      <legend class="field-label">Choose a reward tier</legend>
+      ${tiers.map((t,i) => `<label>
+        <input type="radio" name="tier" value="${i}" ${t===tier?'checked':''}>
+        <strong>${t.name}</strong><span>${fmt(t.minimum)} sBANK</span><span>${t.cashback}% back</span>
+      </label>`).join('')}
+    </fieldset>`;
+    document.querySelector('.tiers').onchange = event => {
+      tier = tiers[Number(event.target.value)];
+      if (!walletChosen && !eligible().includes(wallet)) wallet = eligible()[0];
+      balanceChart();
+      navigation();
+    };
+    balanceChart();
+  }
+  function rewardScenes() {
+    return [
+      {
+        role:'Neobank · Simulation', title:'Private card rewards',
+        story:() => `<p>When you stake your neobank’s <strong>BANK</strong> tokens, you receive <strong>sBANK</strong>. Holding at least <strong>${fmt(tier.minimum)}&nbsp;sBANK</strong> at yesterday’s snapshot qualifies you for ${tier.name} and <strong>${tier.cashback}% cashback</strong>.</p>
+          <p>Your browser can prove your wallet is on the ${tier.name} list without revealing its address or exact balance.</p>`,
+        next:'Explore reward tiers',
+        question:'What counts toward a tier?',
+        notes:[
+          ['Two ERC-20 tokens','This fictional neobank counts units of sBANK in one wallet at a particular block. The publisher reads balanceOf on the sBANK contract. Unstaked BANK is separate. The example assumes no fixed exchange rate between the tokens.'],
+          ['Who checks the balance?','The bank trusts a publisher to check balances and sign the list for each tier. Your browser proves that a wallet on the selected list signed the request. The proof cannot detect a false balance or an omitted wallet.']
+        ]
+      },
+      {
+        title:'Who qualifies?',
+        story:() => `<p>The publisher checks six wallets at the same block. Only <strong>sBANK</strong> counts.</p>
+          <p>Each tier gets a separate list of qualifying addresses. The publisher signs a fingerprint of each list. A wallet can appear on several.</p>`,
+        plate:'Staked balances · sBANK', detail:'One past block',
+        question:'How does the bank set up the tiers?',
+        notes:[
+          ['One policy per minimum','Each policy names the sBANK contract and a minimum in the token’s smallest units. The publisher signs the policy and a record with the list’s fingerprint, called the Merkle root. The list holds addresses and their streaks of qualifying observations.'],
+          ['One request per tier','The bank ties each reward to its own policy and asks for one observation here. A Silver proof can only unlock Silver. A customer who wants Gold must answer a separate Gold request, even if their wallet appears on both lists.']
+        ],
+        setup:tierPicker
+      },
+      {
+        title:'Check your wallet',
+        story:() => `<p>The bank’s one-time request for <strong>${tier.name} (${fmt(tier.minimum)}&nbsp;sBANK)</strong> includes the list’s fingerprint, called the root.</p>
+          <p>Your browser downloads the entire list, checks the root and searches for your wallet locally.</p>`,
+        plate:tier.name+' list',
+        question:'How does the private lookup work?',
+        notes:[
+          scenes[2].notes[0],
+          ['Choosing a tier','This simulation compares all three example lists on your device. The bank knows which tier you request. A proof for that tier only establishes its minimum. A short list narrows the possible signers, and just one eligible address would identify the wallet.']
+        ]
+      },
+      {
+        story:() => `<p>Your wallet signs the <strong>${tier.name}</strong> request. Your browser proves that the <strong>same wallet</strong> signed and appears on the ${tier.name} list.</p>
+          <p>This zero-knowledge (ZK) proof leaves out your address, signature and exact balance. Signing moves no tokens.</p>`,
+        next:'Send proof'
+      },
+      {
+        role:'Neobank', title:'What the bank learns',
+        story:() => `<p>The bank checks the proof against its one-time request and the signed ${tier.name} list. Once verified, your account earns <strong>${tier.cashback}% cashback</strong>.</p>
+          <p>The bank trusts the publisher’s balance check. The proof shows a wallet on the <strong>${fmt(tier.minimum)}&nbsp;sBANK</strong> list signed, while keeping its identity and exact balance private.</p>`,
+        next:'Try another tier',
+        question:'How long do the rewards last?',
+        notes:[
+          ['Snapshot and renewal','The bank chooses when the reward expires. A snapshot cannot show that the wallet kept its sBANK afterward. The bank can require a new proof against a later list for renewal. A withdrawal blocks new checks against that list while existing approvals stand.'],
+          ['One use per request','The bank rejects a second submission for the same request. Mode A allows one wallet to answer fresh requests for multiple accounts. A customer can also forward a request to another signer, so the bank cannot conclude that each account has a unique wallet.']
+        ]
+      }
+    ];
+  }
+
+  function notice(text,warning=false) {
+    $('notice').classList.toggle('warn',warning);
+    $('notice').textContent = text;
+  }
+  function navigation() {
+    const limit = !eligible().includes(wallet) ? 2 : wrongSigner ? 3 : 4;
+    nav.forEach((button,i) => {
+      button.disabled = i>limit;
+      button.classList.toggle('past',i<step);
+      if (i===step) button.setAttribute('aria-current','step');
+      else button.removeAttribute('aria-current');
+      button.querySelector('b').innerHTML = i<step ? icon('tick') : i || '◇';
+    });
+    $('back').hidden = !step;
+    $('next').disabled = step===limit && step<4;
+  }
+  function show(i,initial=false) {
+    step=i;
+    wrongSigner=false;
+    const s = rewards ? {...scenes[i], ...rewardScenes()[i]} : scenes[i];
+    document.querySelector('.spread').classList.toggle('intro',i===0);
+    $('who').textContent=s.role;
+    $('title').textContent=s.title;
+    $('explanation').innerHTML=s.story();
+    $('plateName').textContent=s.plate;
+    $('plateName').classList.toggle('token', rewards && i===1);
+    $('plateDetail').textContent=s.detail;
+    $('caption').classList.remove('warn');
+    $('controls').replaceChildren();
+    $('alternative').hidden=true;
+    notice('');
+    $('next').querySelector('span').textContent=s.next;
+    $('extra').open=false;
+    document.querySelector('summary').textContent=s.question;
+    $('notes').innerHTML=s.notes.map(([title,text])=>`<div><strong>${title}</strong><p>${text}</p></div>`).join('');
+    s.setup();
+    navigation();
+    if (!initial) {
+      $('title').focus({preventScroll:true});
+      window.scrollTo(0,0);
+      const drawing=$('drawing');
+      drawing.classList.remove('enter');
+      void drawing.offsetWidth;
+      drawing.classList.add('enter');
+    }
+  }
+  nav.forEach((button,i)=>button.onclick=()=>{ if(i!==step) show(i) });
+  function restart(initial=false) {
+    rewards = location.hash !== '#eth';
+    tier=tiers[1];
+    ethMinimum=10;
+    wallet=rewards ? wallets[5] : wallets[1];
+    walletChosen=false;
+    const active = rewards ? '#neobank' : '#eth';
+    document.querySelectorAll('.examples a').forEach(link => {
+      if (link.hash === active) link.setAttribute('aria-current','page');
+      else link.removeAttribute('aria-current');
+    });
+    document.title='ZK Proof of Funds · '+(rewards?'Neobank rewards':'ETH balance');
+    $('listStep').innerHTML=rewards?'Tiers':'<span class="long">The </span>list';
+    $('simulation').textContent=rewards ? 'Fictional tokens, wallets and rewards. No wallet connection.' :
+      'Simulation with fictional wallets. No connection required.';
+    show(0,initial);
+  }
+  $('restart').onclick=()=>restart();
+  window.addEventListener('hashchange',()=>restart());
+  $('back').onclick=()=>show(step-1);
+  $('next').onclick=()=>show(step===4?1:step+1);
+  window.addEventListener('resize',()=>{
+    if (step===1) balanceChart();
+    if (step===2) drawTree();
+    if (step===3) drawProof();
+  });
+  restart(true);
+</script>
+</body>
+</html>

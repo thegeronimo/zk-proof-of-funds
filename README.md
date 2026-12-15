@@ -3,6 +3,19 @@
 Prove that you control a wallet that met a balance threshold, without
 revealing which wallet.
 
+**Start with the [interactive walkthrough](docs/proof-of-funds.html).**
+Open the file locally in a browser. The neobank example simulates card
+rewards based on a staked ERC-20 token (sBANK). Unstaked BANK is a separate
+token and contributes nothing to eligibility. Try proving Gold with a
+wallet that also qualifies for Platinum. The bank learns the requested
+tier and sees no exact balance or selected address in the proof.
+
+Each tier has its own policy and signed list. The bank trusts the publisher's
+balance checks. The proof ties the signer of the bank's request to an entry
+on the selected list. Switch to **ETH balance** to explore a single adjustable
+minimum. Both examples simulate the [signed-list flow](docs/SIGNED_LISTS.md)
+with fictional data, without a wallet or a server.
+
 > **Status: protocol simulation.** The protocol is implemented and its known
 > soundness bugs are fixed, but no proof has yet been verified by a Solidity
 > contract on a real EVM. See [STATUS.md](STATUS.md) before relying on
